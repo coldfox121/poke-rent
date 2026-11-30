@@ -48,6 +48,7 @@
       saveVersion: D.CONFIG.saveVersion,
       seed: game.seed,
       coins: game.coins, pool: game.pool, evolveCount: game.evolveCount,
+      uids: game.uids, gridUids: game.gridUids, evoByUid: game.evoByUid, nextUid: game.nextUid,
       contrib: game.contrib || {}, lastContrib: game.lastContrib || {},
       items: game.items, tokens: game.tokens, rentIndex: game.rentIndex,
       spinsLeft: game.spinsLeft, totalSpins: game.totalSpins,
@@ -85,6 +86,10 @@
 
   function migrate(raw) {
     if (!raw || typeof raw !== 'object') return null;
+    // 旧档（v6 之前）没有 uid 字段：稍后要依据旧 evolveCount 重建，
+    // 需先排除 createGame() 默认带出的 uid 字段，否则会被当成「已有进度」而漏继承
+    var isV6 = Array.isArray(raw.uids) && raw.uids.length === (Array.isArray(raw.pool) ? raw.pool.length : -1)
+      && raw.evoByUid && typeof raw.evoByUid === 'object';
     // 纯加法：先原样继承旧档全部字段（含未知字段），再补齐缺失字段
     var base = E.createGame(raw.seed);
     var g = {};
@@ -107,6 +112,15 @@
     // 旧版 12 轮存档的进度已超过新版 7 轮：保留数值，按通关处理，避免数组越界
     if (g.rentIndex >= D.CONFIG.rentCount && g.phase !== 'win' && g.phase !== 'gameover') g.phase = 'win';
     if (g.phase === 'choosing' || g.phase === 'rentReward') g.phase = 'spinning';
+    // v6 纯加法迁移：每只独立 uid 计数。旧档缺字段时由引擎补齐，
+    // 旧 evolveCount[物种] 的已攒进度让该物种每只都继承（不丢数据）；
+    // 旧 lastGrid 按物种顺序对齐 uid；旧 evolveCount 字段本身原样保留、不再使用
+    if (!isV6) {
+      delete g.uids; delete g.evoByUid; delete g.nextUid; delete g.gridUids;
+    }
+    var hadGridUids = Array.isArray(g.gridUids) && g.gridUids.some(function (u) { return u != null; });
+    E.ensureUidState(g);
+    if (!hadGridUids) E.rebuildGridUids(g);
     return g;
   }
 
@@ -155,19 +169,20 @@
         cell.onclick = function (species) {
           return function () { if (!anim.active) showDex(species); };
         }(mon.id);
-        // 达成进化条件时在右下角挂可进化标识，点击确认才真正进化
-        if (E.canEvolve(game, mon.id)) {
+        // 该只（按 uid）自己达成进化条件时才挂标识，点击确认只进化这一只
+        var cellUid = game.gridUids && game.gridUids[i];
+        if (cellUid != null && E.canEvolve(game, cellUid)) {
           var evo = document.createElement('button');
           evo.type = 'button';
           evo.className = 'cell-evo';
           evo.textContent = '可进化';
           evo.title = abilityCompareText(mon.id);
-          evo.onclick = function (species) {
+          evo.onclick = function (uid) {
             return function (e) {
               e.stopPropagation();
-              if (!anim.active) showEvolveConfirm(species);
+              if (!anim.active) showEvolveConfirm(uid);
             };
-          }(mon.id);
+          }(cellUid);
           cell.appendChild(evo);
         }
       } else {
@@ -226,22 +241,25 @@
       rar.style.color = RARITY[mon.rarity].color;
       rar.textContent = RARITY[mon.rarity].name.charAt(0);
       chip.appendChild(rar);
-      if (game.evolveCount[id]) {
+      // 进度取该物种中「累计上屏次数最高」的那只：每只独立计数，达标有先后
+      var prog = E.evoProgressOf(game, speciesId);
+      if (prog.max > 0) {
         var evo = document.createElement('span');
         evo.className = 'evo';
-        evo.textContent = game.evolveCount[id] + '/' + E.evolveThresholdOf(game);
+        evo.textContent = prog.max + '/' + prog.threshold;
         chip.appendChild(evo);
       }
       // 卡池里也提供进化入口，避免转盘没刷出该宝可梦时无法确认进化
-      if (E.canEvolve(game, speciesId)) {
+      var eligible = E.eligibleUidsOf(game, speciesId);
+      if (eligible.length > 0) {
         var evoBtn = document.createElement('button');
         evoBtn.className = 'pool-evo';
         evoBtn.type = 'button';
         evoBtn.textContent = '↑';
-        evoBtn.title = abilityCompareText(speciesId);
-        evoBtn.onclick = function (species) {
-          return function (ev) { ev.stopPropagation(); showEvolveConfirm(species); };
-        }(speciesId);
+        evoBtn.title = abilityCompareText(speciesId) + '（' + eligible.length + ' 只达标）';
+        evoBtn.onclick = function (uid) {
+          return function (ev) { ev.stopPropagation(); showEvolveConfirm(uid); };
+        }(eligible[0]);
         chip.appendChild(evoBtn);
       }
       // 有中心券时用独立 × 按钮移除该符号（不与进图鉴的点击冲突）
@@ -484,22 +502,36 @@
       + '<div class="ability">' + abilityText(id) + '</div></div>';
   }
 
-  // 进化确认：先展示当前与进化后的能力对比，确认后才替换卡池
-  function showEvolveConfirm(id) {
-    var mon = POKEMON[id], to = mon && mon.evolveTo;
-    if (!to || !E.canEvolve(game, id)) return;
-    var html = '<h2>确认进化</h2><div class="lead">进化后卡池里的 ' + mon.name + ' 会全部变为 ' + POKEMON[to].name + '，能力同步替换。</div>'
-      + '<div class="evo-compare">' + evoCardHtml(id, '当前') + '<div class="evo-arrow">→</div>'
+  // 进化确认：按「某一只」的 uid 定位。默认只进化这一只；
+  // 只有同种多只各自都达标时，才额外提示并允许一次同时进化这些达标的个体
+  function showEvolveConfirm(uid) {
+    var idx = (game.uids || []).indexOf(uid);
+    if (idx < 0 || !E.canEvolve(game, uid)) return;
+    var from = game.pool[idx], mon = POKEMON[from], to = mon && mon.evolveTo;
+    if (!to) return;
+    var batch = E.eligibleUidsOf(game, from);
+    var canBatch = batch.length >= 2;
+    var lead = canBatch
+      ? '卡池里有 <b>' + batch.length + ' 只 ' + mon.name + '</b> 各自达成了进化条件（上屏次数各自累计、达标有先后）。可以只进化这一只，也可以让已达标的一起进化。'
+      : '这只 ' + mon.name + ' 自己达成了进化条件，确认后<b>只有它</b>变为 ' + POKEMON[to].name + '，其余同种保持原样。';
+    var html = '<h2>确认进化</h2><div class="lead">' + lead + '</div>'
+      + '<div class="evo-compare">' + evoCardHtml(from, '当前') + '<div class="evo-arrow">→</div>'
       + evoCardHtml(to, '进化后') + '</div>'
       + '<div class="modal-actions"><button class="btn btn-ghost" id="m-evo-cancel">再想想</button>'
-      + '<button class="btn btn-spin" id="m-evo-ok">确认进化</button></div>';
+      + (canBatch ? '<button class="btn" id="m-evo-batch">同时进化这 ' + batch.length + ' 只</button>' : '')
+      + '<button class="btn btn-spin" id="m-evo-ok">只进化这 1 只</button></div>';
     showModal(html);
     $('m-evo-cancel').onclick = hideModal;
-    $('m-evo-ok').onclick = function () {
-      var r = E.evolve(game, id);
-      if (!r.ok) { alert('无法进化：' + r.reason); return; }
-      hideModal(); save(); render();
-    };
+    $('m-evo-ok').onclick = function () { doEvolve([uid]); };
+    if (canBatch) $('m-evo-batch').onclick = function () { doEvolve(batch); };
+  }
+
+  // 执行进化：成功点亮图鉴（进化产生的新形态也算见过，跨局保留）
+  function doEvolve(uids) {
+    var r = E.evolve(game, uids);
+    if (!r.ok) { alert('无法进化：' + r.reason); return; }
+    lightDex(r.tos || [r.to]);
+    hideModal(); save(); render();
   }
 
   function showOffer() {
@@ -526,13 +558,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('.choice'), function (el) {
       el.onclick = function () {
         var id = parseInt(el.dataset.id, 10);
-        E.choose(game, id);
-        // 有空格就填一个进去（随机空位），让新符号立即可见；无空格保持原样，不做保底
-        var empty = [];
-        for (var i = 0; i < game.lastGrid.length; i++) {
-          if (game.lastGrid[i] === null || game.lastGrid[i] === undefined) empty.push(i);
-        }
-        if (empty.length > 0) game.lastGrid[empty[Math.floor(Math.random() * empty.length)]] = id;
+        var chosen = E.choose(game, id);
+        // 有空格就填一个进去（随机空位），让新符号立即可见；带上刚分配的 uid
+        E.fillEmptyCell(game, id, chosen.uid);
         lightDex([id]);
         hideModal(); save(); render(); afterChoose();
       };
@@ -743,7 +771,7 @@
     { sel: '#btn-spin', text: '① 先转动。每转花 1 金币，精灵球机会生成 20 格结果。点击「转动」开始。' },
     { sel: '#reel', text: '② 格子产出看属性克制：每个被自己克制的邻居，额外结算一次「基础值 ×2」，可叠加。完整规则点右上角「规则」查看。' },
     { sel: '#pool', text: '③ 转完从三选一挑选宝可梦加入卡池。卡池里每种符号每转各上屏一次；点卡池里的宝可梦可看图鉴，点 × 用券删牌。' },
-    { sel: '#hud-rent', text: '④ 每轮 5 转后火箭队来收租，交满 7 轮即通关。进度从 1/7 开始。' },
+    { sel: '#hud-rent', selAll: '.hud-item', text: '④ 每轮 5 转后火箭队来收租，交满 7 轮即通关。进度从 1/7 开始。' },
     { sel: '#btn-dex', text: '⑤ 图鉴记录官方说明与宝可梦能力，跨局保留；规则页随时可查。现在开始你的收租之旅吧！' }
   ];
   var tutorialStep = 0, tutorialForced = false, tutorialRaf = null;
@@ -758,13 +786,34 @@
     if (wasFirstTime) showIntro();
   }
 
+  // 引导高亮区域：单目标按 sel，多目标按 selAll 合并外接矩形（如整个 HUD 数值模块）
+  function tutorialRect(step) {
+    var nodes = step.selAll
+      ? Array.prototype.slice.call(document.querySelectorAll(step.selAll))
+      : [document.querySelector(step.sel)].filter(Boolean);
+    if (!nodes.length) return null;
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    nodes.forEach(function (el) {
+      var rect = el.getBoundingClientRect();
+      if (!rect.width && !rect.height) return;
+      left = Math.min(left, rect.left);
+      top = Math.min(top, rect.top);
+      right = Math.max(right, rect.right);
+      bottom = Math.max(bottom, rect.bottom);
+    });
+    if (!isFinite(left)) return null;
+    return { left: left, top: top, right: right, bottom: bottom,
+             width: right - left, height: bottom - top };
+  }
+
   // 高亮框跟随目标元素：页面滚动、窗口缩放、游戏重绘导致布局变化时实时更新
   function positionTutorial() {
     if ($('tutorial-layer').style.display !== 'block' || tutorialStep >= tutorialSteps.length) return;
-    var target = document.querySelector(tutorialSteps[tutorialStep].sel);
-    if (!target) return;
-    var r = target.getBoundingClientRect();
-    var pad = 8;
+    var r = tutorialRect(tutorialSteps[tutorialStep]);
+    if (!r) return;
+    // 多目标合并（整个 HUD 数值模块）时右侧紧邻图鉴按钮，gap 为 8px；
+    // 用 6px 内边距留出 2px 空隙，避免高亮描边压到按钮上，单目标步骤仍保持 8px
+    var pad = tutorialSteps[tutorialStep].selAll ? 6 : 8;
     var hole = $('tutorial-hole');
     hole.style.left = (r.left - pad) + 'px';
     hole.style.top = (r.top - pad) + 'px';
@@ -787,8 +836,7 @@
   function renderTutorialStep() {
     if (tutorialStep >= tutorialSteps.length) { tutorialDone(); return; }
     var step = tutorialSteps[tutorialStep];
-    var target = document.querySelector(step.sel);
-    if (!target) { tutorialStep++; renderTutorialStep(); return; }
+    if (!tutorialRect(step)) { tutorialStep++; renderTutorialStep(); return; }
     var tip = $('tutorial-tip');
     tip.innerHTML = '<div class="tutorial-txt">' + step.text + '</div><div class="tutorial-nav">'
       + '<button class="btn btn-ghost" id="tut-skip">跳过</button>'

@@ -1,6 +1,6 @@
 /* 线上验收：对 Pages 部署后的 URL 做资源连通性与缓存版本校验 */
 const BASE = process.argv[2] || 'https://poke-rent.pages.dev';
-const V = '12';
+const V = '15';
 
 let failures = 0;
 function check(c, m) { if (!c) { failures++; console.error('FAIL ' + m); } else console.log('PASS ' + m); }
@@ -63,24 +63,35 @@ check(ui.text.includes('showIntro'), '开场故事逻辑已部署');
 check(ui.text.includes('lastContrib'), '上一转贡献存档字段已部署');
 check(ui.text.includes('startTutorial'), '新手引导逻辑已部署');
 check(ui.text.includes('trackTutorial'), '引导高亮实时跟随逻辑已部署');
+check(ui.text.includes("selAll: '.hud-item'") && ui.text.includes('tutorialRect'), '引导第 4 步高亮覆盖整个 HUD 模块已部署');
 check(ui.text.includes('clearAllSaves'), '清除存档逻辑已部署');
 check(ui.text.includes('playLink'), '逐条联动跳动演出已部署');
 check(ui.text.includes('1997121'), '调试窗口密码入口已部署');
 check(ui.text.includes('probBar'), '顶部概率条逻辑已部署');
 check(ui.text.includes('loadSpeed'), '播放速度设置逻辑已部署');
 check(ui.text.includes('evolving'), '进化特效逻辑已部署');
+check(ui.text.includes('isV6'), 'v6 存档迁移判定已部署');
+check(ui.text.includes('evoByUid') && ui.text.includes('gridUids'), 'v6 四个新存档字段写入已部署');
+check(ui.text.includes('lightDex(r.tos || [r.to])'), '进化后点亮图鉴已部署');
+check(ui.text.includes('m-evo-batch'), '多只达标时「同时进化」入口已部署');
+check(ui.text.includes('selAll ? 6 : 8'), '引导第 4 步高亮与右侧按钮留出空隙已部署');
 const eng = await get('/js/engine.js?v=' + V);
 check(eng.status === 200 && eng.text.includes('postRentOffer'), '交租后强制稀有度逻辑已部署');
 check(eng.text.includes('rollItemOffer'), '道具 3 选 1 逻辑已部署');
 check(eng.text.includes("kind: 'counter'"), '通用联动目标数据已部署');
 check(eng.text.includes('交租轮：本转不再选宝可梦'), '交租轮先收租后选宝可梦流程已部署');
+check(eng.text.includes('function evolve(g, uidList)'), '按 uid 单独/批量进化已部署');
+check(eng.text.includes('function ensureUidState(g)'), 'v6 存档字段兜底已部署');
+check(eng.text.includes('evoByUid') && eng.text.includes('gridUids'), '每只独立上屏计数与逐格 uid 已部署');
+check(eng.text.includes('function eligibleUidsOf(g, speciesId)'), '多只达标检测已部署');
 // 静态资源
 const js = await get('/js/data.js?v=' + V);
 check(js.status === 200, 'data.js HTTP 200');
 check(js.text.includes('revealHold: 500'), '结果停留 0.5 秒参数已部署');
 check(js.text.includes('STARTER_POOL: [1, 4, 7]'), '开局御三家 3 只已部署');
 check(js.text.includes('RULES: RULES'), '规则数据已部署');
-check(js.text.includes('saveVersion: 5'), 'data.js 存档版本正确');
+check(js.text.includes('saveVersion: 6'), 'data.js 存档版本正确（v6）');
+check(js.text.includes('cacheVersion: 15'), 'data.js 缓存版本正确（15）');
 check(js.text.includes('{ rent: 6,  spins: 5 }'), '临时低难度租金已部署');
 check(js.text.includes('itemOfferCount: 3'), '道具 3 选 1 配置已部署');
 check(js.text.includes('RARITY'), '稀有度数据已部署');

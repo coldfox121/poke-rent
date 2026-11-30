@@ -19,12 +19,19 @@
 
   function createGame(seed) {
     var pool = D.STARTER_POOL.slice(); // 卡池：可重复的物种 id 列表
+    // 每只卡池成员一个独立 uid：进化按「各自累计上屏次数」判定，达标自然有先后
+    var uids = [], evoByUid = {};
+    pool.forEach(function (_, i) { var u = 'u' + (i + 1); uids.push(u); evoByUid[u] = 0; });
     return {
       seed: seed || (Date.now() >>> 0),
       rng: null,
       coins: CONFIG.startCoins,
       pool: pool,
-      evolveCount: {},            // 物种 id -> 累计上屏次数
+      uids: uids,                  // 与 pool 等长：第 i 张卡的独立身份
+      evoByUid: evoByUid,          // uid -> 该只累计上屏次数
+      nextUid: pool.length + 1,    // 下一个可分配 uid 序号
+      gridUids: new Array(CONFIG.cellCount).fill(null), // 与 lastGrid 对齐：每格属于哪只
+      evolveCount: {},            // 旧字段：物种 -> 累计上屏次数（v6 起不再使用，保留兼容旧档）
       items: [],                  // 已拥有的永久物品 id
       contrib: {},                // 本局贡献金币：物种 id -> 累计金币（__other 为物品等来源）
       lastContrib: {},            // 上一转贡献金币：物种 id -> 该转金币（__other 为物品等来源）
@@ -53,28 +60,132 @@
     return p[Math.floor(rng(g)() * p.length)];
   }
 
+  // ---- 每只独立身份（v6）----
+  // 幂等兜底：旧档 / 缺字段 / 长度不齐都能补出合法 uid 状态，不覆盖已有进度
+  function ensureUidState(g) {
+    if (!Array.isArray(g.pool)) g.pool = [];
+    var uids = Array.isArray(g.uids) ? g.uids : null;
+    var rebuild = !uids || uids.length !== g.pool.length;
+    if (!rebuild) {
+      for (var i = 0; i < uids.length; i++) {
+        if (uids[i] == null || uids[i] === '') { rebuild = true; break; }
+      }
+    }
+    if (!g.evoByUid || typeof g.evoByUid !== 'object') g.evoByUid = {};
+    if (typeof g.nextUid !== 'number' || !isFinite(g.nextUid) || g.nextUid < 1) {
+      var max = 0;
+      (uids || []).forEach(function (u) {
+        var n = typeof u === 'string' && u.charAt(0) === 'u' ? parseInt(u.slice(1), 10) : 0;
+        if (isFinite(n) && n > max) max = n;
+      });
+      g.nextUid = max + 1;
+    }
+    if (rebuild) {
+      // 旧档 evolveCount[物种] 的进度让该物种每只都继承，保证已攒次数不丢
+      var next = g.nextUid, out = [], keep = uids || [];
+      for (var k = 0; k < g.pool.length; k++) {
+        var uid = (k < keep.length && keep[k] != null && keep[k] !== '') ? keep[k] : ('u' + next++);
+        out.push(uid);
+        if (!(uid in g.evoByUid)) {
+          var legacy = g.evolveCount && Number(g.evolveCount[g.pool[k]]);
+          g.evoByUid[uid] = (isFinite(legacy) && legacy > 0) ? legacy : 0;
+        }
+      }
+      g.uids = out;
+      g.nextUid = next;
+    }
+    if (!Array.isArray(g.gridUids) || g.gridUids.length !== CONFIG.cellCount) {
+      var gu = Array.isArray(g.gridUids) ? g.gridUids.slice(0, CONFIG.cellCount) : [];
+      while (gu.length < CONFIG.cellCount) gu.push(null);
+      g.gridUids = gu;
+    }
+  }
+
+  // 旧档 lastGrid 按物种顺序对齐 uid（新档已有真实 gridUids，不该调用）
+  function rebuildGridUids(g) {
+    ensureUidState(g);
+    var arr = new Array(CONFIG.cellCount).fill(null), used = {};
+    if (Array.isArray(g.lastGrid)) {
+      for (var q = 0; q < g.lastGrid.length && q < CONFIG.cellCount; q++) {
+        var sid = g.lastGrid[q];
+        if (sid == null) continue;
+        var k = used[sid] || 0, matches = [];
+        for (var z = 0; z < g.pool.length; z++) if (g.pool[z] === sid) matches.push(g.uids[z]);
+        if (matches[k] !== undefined) arr[q] = matches[k];
+        used[sid] = k + 1;
+      }
+    }
+    g.gridUids = arr;
+  }
+
+  // 三选一选中的新卡立即填入一个空格上屏（复用刚分配的 uid，保持身份一致）
+  function fillEmptyCell(g, speciesId, uid) {
+    if (!Array.isArray(g.lastGrid) || !g.lastGrid.length) return -1;
+    ensureUidState(g);
+    var empty = [];
+    for (var i = 0; i < g.lastGrid.length; i++) if (g.lastGrid[i] == null) empty.push(i);
+    if (!empty.length) return -1;
+    var pos = empty[Math.floor(rng(g)() * empty.length)];
+    g.lastGrid[pos] = speciesId;
+    if (pos < g.gridUids.length) g.gridUids[pos] = uid;
+    return pos;
+  }
+
+  // 该物种里已各自达标的 uid 列表（供「同时进化 N 只」提示）
+  function eligibleUidsOf(g, speciesId) {
+    ensureUidState(g);
+    var out = [];
+    for (var i = 0; i < g.pool.length; i++) {
+      if (g.pool[i] === speciesId && canEvolve(g, g.uids[i])) out.push(g.uids[i]);
+    }
+    return out;
+  }
+
+  // 卡池 chip 的进化进度：该物种中累计上屏次数最高的那只
+  function evoProgressOf(g, speciesId) {
+    ensureUidState(g);
+    var max = 0;
+    for (var i = 0; i < g.pool.length; i++) {
+      if (g.pool[i] !== speciesId) continue;
+      var c = g.evoByUid[g.uids[i]] || 0;
+      if (c > max) max = c;
+    }
+    return { max: max, threshold: evolveThresholdOf(g) };
+  }
+
   // 生成 20 格：卡池里每种符号每转各上屏一次，随机铺位；卡池 > 20 时随机抽 20 个
   // 例：卡池 6 只 → 上屏 6 只 + 14 个空格（对齐原作：牌组即卡池，空格随构筑逐步填满）
   function rollGrid(g) {
-    var pool = g.pool.slice();
-    for (var s = pool.length - 1; s > 0; s--) {
+    ensureUidState(g);
+    // 洗牌的是 pool 的「索引」，这样每格能带上对应那只的 uid
+    var order = [];
+    for (var n = 0; n < g.pool.length; n++) order.push(n);
+    for (var s = order.length - 1; s > 0; s--) {
       var j = Math.floor(rng(g)() * (s + 1));
-      var tmp = pool[s]; pool[s] = pool[j]; pool[j] = tmp;
+      var tmp = order[s]; order[s] = order[j]; order[j] = tmp;
     }
-    var place = pool.slice(0, CONFIG.cellCount);
+    var place = order.slice(0, CONFIG.cellCount);
     var grid = new Array(CONFIG.cellCount).fill(null);
+    var gridUids = new Array(CONFIG.cellCount).fill(null);
     var positions = [];
     for (var p = 0; p < CONFIG.cellCount; p++) positions.push(p);
     for (var k = positions.length - 1; k > 0; k--) {
       var q = Math.floor(rng(g)() * (k + 1));
       var t = positions[k]; positions[k] = positions[q]; positions[q] = t;
     }
-    for (var i = 0; i < place.length; i++) grid[positions[i]] = place[i];
-    if (g.items.indexOf('conveyor') >= 0 && grid.length > 0) {
-      var last = grid[grid.length - 1];
-      for (var m = grid.length - 1; m > 0; m--) grid[m] = grid[m - 1];
-      grid[0] = last;
+    for (var i = 0; i < place.length; i++) {
+      grid[positions[i]] = g.pool[place[i]];
+      gridUids[positions[i]] = g.uids[place[i]];
     }
+    if (g.items.indexOf('conveyor') >= 0 && grid.length > 0) {
+      var last = grid[grid.length - 1], lastUid = gridUids[gridUids.length - 1];
+      for (var m = grid.length - 1; m > 0; m--) {
+        grid[m] = grid[m - 1];
+        gridUids[m] = gridUids[m - 1];
+      }
+      grid[0] = last; gridUids[0] = lastUid;
+    }
+    g.gridUids = gridUids;
     return grid;
   }
 
@@ -273,43 +384,65 @@
     return Math.max(2, CONFIG.evolveThreshold - n);
   }
 
-  // 累计上屏次数（达到阈值后封顶），返回本转达成进化的待确认列表
-  // 不做自动替换：等玩家点击进化标识后再调用 evolve()
-  function applyEvolution(g, grid) {
+  // 每只按 uid 各自累计上屏次数（达到阈值后封顶），返回本转达标的待确认列表
+  // 不做自动替换：等玩家点击该只的进化标识后再调用 evolve()
+  function applyEvolution(g, grid, gridUids) {
+    ensureUidState(g);
     var pending = [], threshold = evolveThresholdOf(g);
+    var uids = gridUids || g.gridUids || [];
     for (var i = 0; i < grid.length; i++) {
       var id = grid[i], mon = POKEMON[id];
-      if (id === null || !mon || !mon.evolveTo) continue;
-      var c = g.evolveCount[id] || 0;
-      if (c < threshold) { c++; g.evolveCount[id] = c; }
-      if (c >= threshold && !pending.some(function (p) { return p.from === id; })) {
-        pending.push({ from: id, to: mon.evolveTo, positions: [] });
+      if (id == null || !mon || !mon.evolveTo) continue;
+      var uid = uids[i];
+      if (uid == null) continue;
+      var c = g.evoByUid[uid] || 0;
+      if (c < threshold) { c++; g.evoByUid[uid] = c; }
+      if (c >= threshold && !pending.some(function (p) { return p.uid === uid; })) {
+        pending.push({ uid: uid, from: id, to: mon.evolveTo, position: i });
       }
     }
-    pending.forEach(function (ev) {
-      for (var j = 0; j < grid.length; j++) {
-        if (grid[j] === ev.from) ev.positions.push(j);
-      }
-    });
     return pending;
   }
 
-  // 是否已达成进化条件且卡池里仍是该一阶形态
-  function canEvolve(g, speciesId) {
-    var mon = POKEMON[speciesId];
+  // 某一只是否各自达成了进化条件（按 uid，不再按物种）
+  function canEvolve(g, uid) {
+    if (uid == null) return false;
+    ensureUidState(g);
+    var idx = g.uids.indexOf(uid);
+    if (idx < 0) return false;
+    var mon = POKEMON[g.pool[idx]];
     if (!mon || !mon.evolveTo) return false;
-    if (g.pool.indexOf(speciesId) < 0) return false;
-    return (g.evolveCount[speciesId] || 0) >= evolveThresholdOf(g);
+    return (g.evoByUid[uid] || 0) >= evolveThresholdOf(g);
   }
 
-  // 玩家确认进化：把卡池与场上该物种整体替换为二阶形态
-  function evolve(g, speciesId) {
-    if (!canEvolve(g, speciesId)) return { ok: false, reason: 'notReady' };
-    var from = speciesId, to = POKEMON[from].evolveTo;
-    g.pool = g.pool.map(function (x) { return x === from ? to : x; });
-    if (g.lastGrid) g.lastGrid = g.lastGrid.map(function (x) { return x === from ? to : x; });
-    g.log.push('进化：' + POKEMON[from].name + ' → ' + POKEMON[to].name);
-    return { ok: true, from: from, to: to };
+  // 玩家确认进化：只替换指定的那些 uid（单只或多只一起），其余同种保持原样
+  // uid 不变、只换形态；进化后该只重新累计，若二阶还能进化需再次达标
+  function evolve(g, uidList) {
+    var list = Array.isArray(uidList) ? uidList.slice() : [uidList];
+    if (!list.length) return { ok: false, reason: 'notReady' };
+    for (var i = 0; i < list.length; i++) {
+      if (!canEvolve(g, list[i])) return { ok: false, reason: 'notReady' };
+    }
+    var changed = [], tos = [];
+    list.forEach(function (uid) {
+      var idx = g.uids.indexOf(uid);
+      if (idx < 0) return;
+      var from = g.pool[idx], to = POKEMON[from].evolveTo;
+      if (!to) return;
+      g.pool[idx] = to;
+      // 场上属于这一只的格子同步换形态（uid 保持不变）
+      if (Array.isArray(g.lastGrid)) {
+        for (var j = 0; j < g.gridUids.length; j++) {
+          if (g.gridUids[j] === uid && j < g.lastGrid.length && g.lastGrid[j] === from) g.lastGrid[j] = to;
+        }
+      }
+      g.evoByUid[uid] = 0;
+      changed.push({ uid: uid, from: from, to: to });
+      if (tos.indexOf(to) < 0) tos.push(to);
+      g.log.push('进化：' + POKEMON[from].name + ' → ' + POKEMON[to].name);
+    });
+    if (!changed.length) return { ok: false, reason: 'notReady' };
+    return { ok: true, changed: changed, from: changed[0].from, to: changed[0].to, tos: tos };
   }
 
   // 稀有度档位权重：原作简化版 1.0x = 常见68.5% / 非凡30% / 稀有1.5%
@@ -420,7 +553,7 @@
       g.contrib[k] = (g.contrib[k] || 0) + result.bySpecies[k];
     });
     g.lastContrib = result.bySpecies;
-    var pendingEvo = applyEvolution(g, grid);
+    var pendingEvo = applyEvolution(g, grid, g.gridUids);
     g.log.push('第 ' + g.totalSpins + ' 转：+' + result.total + ' 金');
     if (g.spinsLeft <= 0) {
       // 交租轮：本转不再选宝可梦，先去交租 → 领道具 → 交租后再选
@@ -440,9 +573,14 @@
   // 三选一（或跳过）
   function choose(g, speciesId) {
     if (g.phase !== 'choosing') return { ok: false, reason: 'phase' };
+    var newUid = null;
     if (speciesId !== null && speciesId !== undefined) {
       if (g.offer.indexOf(speciesId) < 0) return { ok: false, reason: 'notInOffer' };
+      ensureUidState(g);
       g.pool.push(speciesId); // 卡池污染：选中的符号加入卡池
+      newUid = 'u' + g.nextUid++;
+      g.uids.push(newUid);
+      g.evoByUid[newUid] = 0; // 新加入的这只从 0 次开始累计，达标自然比早加入的晚
       g.log.push('加入卡池：' + POKEMON[speciesId].name + '（' + RARITY[POKEMON[speciesId].rarity].name + '）');
     }
     g.postRentOffer = false; // 强制稀有度的三选一已用完
@@ -451,7 +589,7 @@
     } else {
       g.phase = 'spinning';
     }
-    return { ok: true };
+    return { ok: true, uid: newUid };
   }
 
   // 使用精灵球刷新 3 选 1
@@ -469,7 +607,9 @@
     if (g.pool.length <= 1) return { ok: false, reason: 'poolTooSmall' };
     var idx = g.pool.indexOf(speciesId);
     if (idx < 0) return { ok: false, reason: 'notInPool' };
+    ensureUidState(g);
     g.pool.splice(idx, 1);
+    if (idx < g.uids.length) g.uids.splice(idx, 1); // 同步移除该只的身份与计数
     g.tokens.centerPass--;
     g.log.push('移除卡池：' + POKEMON[speciesId].name);
     return { ok: true };
@@ -546,9 +686,13 @@
     settleGrid: settleGrid,
     applyEvolution: applyEvolution,
     evolveThresholdOf: evolveThresholdOf,
-    applyEvolution: applyEvolution,
     canEvolve: canEvolve,
     evolve: evolve,
+    ensureUidState: ensureUidState,
+    rebuildGridUids: rebuildGridUids,
+    fillEmptyCell: fillEmptyCell,
+    eligibleUidsOf: eligibleUidsOf,
+    evoProgressOf: evoProgressOf,
     buildAbilityCtx: buildAbilityCtx,
     rarityWeights: rarityWeights,
     rarityPercent: rarityPercent,

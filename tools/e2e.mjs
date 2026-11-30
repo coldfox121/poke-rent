@@ -48,17 +48,30 @@ page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
 await page.goto(URL, { waitUntil: 'networkidle0' });
 
-// file:// 下 page.goto/reload 偶发 30s 导航超时，改用 location.reload() + 轮询就绪
-async function softReload() {
-  await page.evaluate(() => { location.reload(); });
-  for (let i = 0; i < 20; i++) {
-    await new Promise(r => setTimeout(r, 400));
+// file:// 下 page.goto/reload 偶发 30s 导航超时，改用 location.reload() + 长轮询；
+// 一次不成功再补一次 goto 兜底后重新轮询，避免偶发 reload timeout 造成假失败
+async function softReload(readyFn) {
+  // 默认判定「init 已跑完」；注入存档的场景会传自定义探针，避免命中重载前的旧页面
+  const check = readyFn || (() => {
+    const d = document.getElementById('dex-count');
+    return !!document.getElementById('hud-progress') && !!d && /\/\d+/.test(d.textContent);
+  });
+  let lastErr = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const ok = await page.evaluate(() => document.readyState === 'complete' && !!document.getElementById('hud-progress'));
-      if (ok) return;
-    } catch (e) { /* 导航中上下文销毁，继续轮询 */ }
+      if (attempt === 0) await page.evaluate(() => { location.reload(); });
+      else await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    } catch (e) { lastErr = String(e).slice(0, 120); }
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 300));
+      try {
+        if (await page.evaluate(check)) return;
+      } catch (e) { lastErr = String(e).slice(0, 120); }
+    }
   }
-  throw new Error('reload timeout');
+  let diag = 'unavailable';
+  try { diag = JSON.stringify(await page.evaluate(() => ({ rs: document.readyState, url: location.href, has: !!document.getElementById('hud-progress'), title: document.title }))); } catch (e) {}
+  throw new Error('reload timeout; lastErr=' + lastErr + '; diag=' + diag);
 }
 
 // ---- 新手引导（首次进入，先于故事）----
@@ -86,6 +99,29 @@ await page.click('#tut-next');
 check(await page.$eval('#tutorial-tip', el => el.textContent.includes('卡池')), '引导第 3 步讲卡池');
 await page.click('#tut-next');
 check(await page.$eval('#tutorial-tip', el => el.textContent.includes('收租')), '引导第 4 步讲交租');
+await new Promise(r => setTimeout(r, 160)); // 高亮框由 rAF 跟随，等一帧再量几何
+// 第 4 步高亮应覆盖整个 HUD 数值模块（金币/房租/剩余转动/进度），而不是单个房租格
+const hudHole = await page.evaluate(() => {
+  const hole = document.getElementById('tutorial-hole').getBoundingClientRect();
+  const items = Array.from(document.querySelectorAll('.hud-item'));
+  const left = Math.min(...items.map(e => e.getBoundingClientRect().left));
+  const top = Math.min(...items.map(e => e.getBoundingClientRect().top));
+  const right = Math.max(...items.map(e => e.getBoundingClientRect().right));
+  const bottom = Math.max(...items.map(e => e.getBoundingClientRect().bottom));
+  const rent = document.getElementById('hud-rent').getBoundingClientRect();
+  const dex = document.getElementById('btn-dex').getBoundingClientRect();
+  // 多目标步骤内边距为 6px（与相邻按钮留 2px 空隙），单目标步骤为 8px
+  const pad = 6;
+  return {
+    coversAll: Math.abs(hole.left - (left - pad)) < 2 && Math.abs(hole.top - (top - pad)) < 2
+      && Math.abs(hole.right - (right + pad)) < 2 && Math.abs(hole.bottom - (bottom + pad)) < 2,
+    widerThanOneCell: hole.width > rent.width * 2,
+    excludesDex: hole.right < dex.left
+  };
+});
+check(hudHole.coversAll, '引导第 4 步高亮框覆盖 4 个 HUD 数值格的外接矩形');
+check(hudHole.widerThanOneCell, '引导第 4 步高亮不再只框住单个房租格');
+check(hudHole.excludesDex, '引导第 4 步高亮不包含右侧图鉴按钮');
 await page.click('#tut-next');
 check(await page.$eval('#tutorial-tip', el => el.textContent.includes('图鉴')), '引导第 5 步讲图鉴');
 await page.click('#tut-next');
@@ -312,6 +348,102 @@ await page.waitForSelector('.modal', { visible: true });
 await page.click('#m-hide');
 await page.waitForFunction(() => document.getElementById('modal-layer').style.display === 'none', { timeout: 2000 });
 
+// ---- 进化：每只独立计数 / 单独进化 / 多只达标提示 / 进化点亮图鉴 ----
+// file:// 同一页反复 reload 会与动画计时器竞态，这里改用独立页面 +
+// 文档创建前注入存档（单次 goto，不 reload），与后续清档测试完全隔离
+let evoPage = null, evoBrowser = null;
+async function injectEvoSave(evo, dexIds) {
+  const pool = [1, 4, 4, 7], uids = ['u1', 'u2', 'u3', 'u4'];
+  const lastGrid = new Array(20).fill(null), gridUids = new Array(20).fill(null);
+  lastGrid[0] = 1; gridUids[0] = 'u1';
+  lastGrid[1] = 4; gridUids[1] = 'u2';
+  lastGrid[2] = 4; gridUids[2] = 'u3';
+  lastGrid[3] = 7; gridUids[3] = 'u4';
+  const save = {
+    saveVersion: 6, seed: 4242, coins: 100, pool: pool, uids: uids,
+    evoByUid: evo, nextUid: 5, gridUids: gridUids, evolveCount: {},
+    contrib: {}, lastContrib: {}, items: [], tokens: { pokeBall: 0, centerPass: 0 },
+    rentIndex: 0, spinsLeft: 5, totalSpins: 0, coffeeUsed: false,
+    postRentOffer: false, phase: 'spinning', itemOffer: [], lastGrid: lastGrid,
+    lastGain: 0, log: []
+  };
+  if (!evoPage) {
+    // 独立 browser：同一 browser 的第二个 page 访问相同 file:// 会被导航阻塞
+    evoBrowser = await puppeteer.launch({
+      executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-gpu']
+    });
+    evoPage = await evoBrowser.newPage();
+    await evoPage.setViewport({ width: 1280, height: 900 });
+    evoPage.on('pageerror', e => errors.push(String(e)));
+    evoPage.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await evoPage.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await new Promise(r => setTimeout(r, 400));
+  }
+  await evoPage.evaluate((s, d) => {
+    localStorage.setItem('poke-rent-tutorial', '1');
+    localStorage.setItem('poke-rent-dex', JSON.stringify(d));
+    localStorage.setItem('poke-rent-speed', '1');
+    localStorage.setItem('poke-rent-save', JSON.stringify(s));
+  }, save, dexIds);
+  await evoPage.evaluate(() => { location.reload(); });
+  // file:// reload 的生命周期事件不可靠，用固定等待 + 轮询确认新页面已读到注入存档
+  await new Promise(r => setTimeout(r, 900));
+  for (let t = 0; t < 25; t++) {
+    let ok = false;
+    try {
+      ok = await evoPage.evaluate(() => {
+        const c = document.getElementById('hud-coins');
+        return !!c && c.textContent === '100' && !!document.querySelector('#pool .pool-chip');
+      });
+    } catch (e) { /* 导航中上下文销毁，继续等 */ }
+    if (ok) break;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  if (await evoPage.$eval('#story-layer', el => el.style.display) === 'flex') await evoPage.click('#m-story-start');
+}
+const readPool = () => evoPage.evaluate(() => JSON.parse(localStorage.getItem('poke-rent-save')).pool);
+
+// 场景 A：只有 1 只小火龙达标
+await injectEvoSave({ u1: 0, u2: 4, u3: 0, u4: 0 }, [1, 4, 7]);
+check(await evoPage.$$eval('.cell-evo', els => els.length) === 1, '只有达标的那只挂「可进化」标识（按 uid 独立判断）');
+check(await evoPage.$$eval('.pool-evo', els => els.length) === 1, '卡池小火龙 chip 出现进化入口');
+await evoPage.click('.pool-evo');
+await evoPage.waitForSelector('#m-evo-ok', { visible: true });
+check(await evoPage.$('#m-evo-batch') === null, '只有 1 只达标时不显示「同时进化」');
+check(await evoPage.$eval('#modal', el => el.textContent.includes('只有它')), '单只达标弹窗说明只进化这一只');
+const dexBefore = await evoPage.$eval('#dex-count', el => el.textContent);
+await evoPage.click('#m-evo-ok');
+await new Promise(r => setTimeout(r, 150));
+const poolA = await readPool();
+check(poolA.filter(x => x === 5).length === 1 && poolA.filter(x => x === 4).length === 1,
+  '单独进化：只有 1 只变火恐龙，另一只小火龙保持原样');
+check(/4\/18/.test(await evoPage.$eval('#dex-count', el => el.textContent)) && /3\/18/.test(dexBefore),
+  `进化后点亮图鉴（${dexBefore} → 4/18）`);
+check(await evoPage.evaluate(() => JSON.parse(localStorage.getItem('poke-rent-dex')).includes(5)),
+  '进化产生的新形态写入跨局图鉴');
+
+// 场景 B：2 只小火龙都达标 → 提示可同时进化
+await injectEvoSave({ u1: 0, u2: 4, u3: 4, u4: 0 }, [1, 4, 7]);
+await evoPage.click('.pool-evo');
+await evoPage.waitForSelector('#m-evo-batch', { visible: true });
+check(await evoPage.$eval('#m-evo-batch', el => el.textContent.includes('2 只')), '多只达标时提示「同时进化这 2 只」');
+check(await evoPage.$eval('#modal', el => el.textContent.includes('达标有先后')), '弹窗说明上屏次数各自累计、达标有先后');
+await evoPage.click('#m-evo-ok'); // 仍可只进化 1 只
+await new Promise(r => setTimeout(r, 150));
+const poolB1 = await readPool();
+check(poolB1.filter(x => x === 5).length === 1 && poolB1.filter(x => x === 4).length === 1,
+  '多只达标时选「只进化这 1 只」仍只变 1 只');
+
+await injectEvoSave({ u1: 0, u2: 4, u3: 4, u4: 0 }, [1, 4, 7]);
+await evoPage.click('.pool-evo');
+await evoPage.waitForSelector('#m-evo-batch', { visible: true });
+await evoPage.click('#m-evo-batch');
+await new Promise(r => setTimeout(r, 150));
+const poolB2 = await readPool();
+check(poolB2.filter(x => x === 5).length === 2 && poolB2.filter(x => x === 4).length === 0,
+  '选「同时进化」把 2 只达标的一起变为火恐龙');
+if (evoBrowser) { try { await evoBrowser.close(); } catch (e) {} }
+
 // ---- 清除所有存档：两次确认，第二次输入「清除」 ----
 await page.evaluate(() => { window.confirm = () => true; window.prompt = () => ''; });
 await page.click('#btn-clear-save');
@@ -325,8 +457,13 @@ check(await page.evaluate(() => localStorage.getItem('poke-rent-tutorial') === n
 check(await page.$eval('#tutorial-layer', el => el.style.display) === 'block', '清档后刷新重新先走新手引导');
 check(await page.$eval('#dex-count', el => /3\/18/.test(el.textContent)), '清档后图鉴重新从御三家开始点亮');
 // 引导已看过时：每次开局仍有故事，但不再出现引导
-await page.evaluate(() => { try { localStorage.setItem('poke-rent-tutorial', '1'); } catch (e) {} });
-await softReload();
+await page.evaluate(() => {
+  try { localStorage.setItem('poke-rent-tutorial', '1'); } catch (e) {}
+  window.__finalNonce = 'pending';
+});
+await softReload(() => !window.__finalNonce
+  && document.getElementById('story-layer')
+  && document.getElementById('story-layer').style.display === 'flex');
 check(await page.$eval('#story-layer', el => el.style.display) === 'flex', '已看过引导后开局仍显示故事弹窗');
 check(await page.$eval('#tutorial-layer', el => el.style.display) === 'none', '已看过引导后不再显示新手引导');
 

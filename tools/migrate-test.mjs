@@ -80,5 +80,39 @@ const m3 = migrate(broken);
 check(m3.pool.length === 3, '空卡池回退到起始御三家 3 只');
 check(m3.tokens.pokeBall === 0, 'undefined 代币补 0');
 
+// 测试5：v6 每只独立 uid 计数，纯加法迁移（旧档无 uid 字段）
+const v5 = {
+  seed: 7, coins: 50, pool: [1, 4, 4, 7], evolveCount: { '4': 3 },
+  lastGrid: [1, 4, 4, 7].concat(new Array(16).fill(null)), rentIndex: 2
+};
+const mv6 = migrate(v5);
+check(Array.isArray(mv6.uids) && mv6.uids.length === 4, '旧档补齐 uids 且与卡池等长');
+check(new Set(mv6.uids).size === 4, '旧档每只分配到互不相同的 uid');
+check(typeof mv6.evoByUid === 'object' && typeof mv6.nextUid === 'number', '旧档补齐 evoByUid / nextUid');
+check(mv6.evolveCount['4'] === 3, '旧 evolveCount 字段原样保留（不删不改）');
+// 旧 evolveCount[物种] 的进度让该物种的每只都继承，已攒次数不丢
+const fireUids = mv6.uids.filter((u, i) => mv6.pool[i] === 4);
+check(fireUids.length === 2 && fireUids.every(u => mv6.evoByUid[u] === 3), '旧物种进度由同种每只继承（不丢数据）');
+check(mv6.evoByUid[mv6.uids[0]] === 0, '无旧进度的物种从 0 起算');
+check(Array.isArray(mv6.gridUids) && mv6.gridUids.length === 20, '旧档补齐 20 格 gridUids');
+check(mv6.gridUids.filter(u => u != null).length === 4, '旧 lastGrid 按物种顺序对齐到 uid');
+check(mv6.coins === 50 && mv6.rentIndex === 2, '迁移不影响旧档金币与轮次');
+
+// 测试6：新档已有 uid 字段时原样保留，不被重建覆盖
+const v6 = {
+  seed: 8, pool: [1, 4, 7], uids: ['u1', 'u2', 'u3'], nextUid: 4,
+  evoByUid: { u1: 2, u2: 4, u3: 1 },
+  gridUids: ['u2', null, 'u1'].concat(new Array(17).fill(null)),
+  lastGrid: [4, null, 1].concat(new Array(17).fill(null)), evolveCount: {}
+};
+const mv6b = migrate(v6);
+check(mv6b.uids.join(',') === 'u1,u2,u3', '新档 uids 原样保留');
+check(mv6b.nextUid === 4 && mv6b.evoByUid.u2 === 4, '新档 nextUid / 各只累计次数原样保留');
+check(mv6b.gridUids[0] === 'u2' && mv6b.gridUids[2] === 'u1', '新档 gridUids 原样保留（不按物种重建覆盖）');
+
+// 测试7：未知字段在 v6 迁移后仍原样保留
+const mv6c = migrate({ seed: 9, pool: [1], futureField: { deep: 1 } });
+check(mv6c.futureField.deep === 1, 'v6 迁移后未知字段仍原样保留');
+
 console.log(failures === 0 ? '\n全部通过' : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

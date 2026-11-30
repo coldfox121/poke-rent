@@ -60,27 +60,55 @@ console.log('== 规则单测 ==');
 check(E.neighbors(0).length === 3, '角落 3 邻居');
 check(E.neighbors(6).length === 8, '内部 8 邻居');
 check(E.neighbors(1).length === 5, '边中 5 邻居');
+// ---- 进化：每只独立计数、达标有先后、单独/批量进化（v6）----
 {
+  // 2 只小火龙只有 u1 上屏 4 次 → 只有 u1 达标
   const g = E.createGame(1);
-  let ev = null;
-  for (let i = 0; i < 4; i++) ev = E.applyEvolution(g, new Array(20).fill(4));
-  check(g.pool.includes(4), '累计 4 次上屏后不自动进化，卡池仍为一阶');
-  check(Array.isArray(ev) && ev.length === 1 && ev[0].from === 4 && ev[0].to === 5,
-    'applyEvolution 返回待确认进化列表');
-  check(Array.isArray(ev[0].positions) && ev[0].positions.length === 20, '待确认信息含全部位置');
-  check(E.canEvolve(g, 4) === true, 'canEvolve 判定为可确认进化');
-  const r = E.evolve(g, 4);
-  check(r.ok && g.pool.includes(5) && !g.pool.includes(4), '玩家确认后卡池替换为二阶形态');
-  check(E.canEvolve(g, 4) === false, '进化后不再可进化');
+  g.pool = [4, 4]; E.ensureUidState(g);
+  g.uids = ['u1', 'u2']; g.nextUid = 3; g.evoByUid = { u1: 0, u2: 0 };
+  const grid = new Array(20).fill(null), gu = new Array(20).fill(null);
+  grid[0] = 4; gu[0] = 'u1';
+  let ev = [];
+  for (let i = 0; i < 4; i++) ev = E.applyEvolution(g, grid, gu);
+  check(g.evoByUid.u1 === 4 && g.evoByUid.u2 === 0, '每只按 uid 独立累计上屏次数');
+  check(ev.length === 1 && ev[0].uid === 'u1' && ev[0].to === 5, '只有达标的那只进入待确认列表');
+  check(E.canEvolve(g, 'u1') === true && E.canEvolve(g, 'u2') === false, '达标有先后：只有 u1 可进化');
+  const r = E.evolve(g, ['u1']);
+  check(r.ok && g.pool[0] === 5 && g.pool[1] === 4, '单独进化只变这一只，另一只同种保持一阶');
+  check(Array.isArray(r.tos) && r.tos.length === 1 && r.tos[0] === 5, '返回进化后形态供图鉴点亮');
+  check(E.canEvolve(g, 'u1') === false, '进化后该只重新累计计数');
 }
 {
-  const g = E.createGame(12);
-  const grid = new Array(20).fill(null);
-  grid[0] = 4;
-  for (let i = 0; i < 4; i++) E.applyEvolution(g, grid);
-  check(grid[0] === 4, '未确认时本转形态保持一阶');
-  E.evolve(g, 4);
-  check(g.pool.includes(5), '确认后卡池同步为进化形态');
+  // 2 只都各自达标 → 允许一次性同时进化
+  const g = E.createGame(1);
+  g.pool = [4, 4]; E.ensureUidState(g);
+  g.uids = ['u1', 'u2']; g.nextUid = 3; g.evoByUid = { u1: 0, u2: 0 };
+  const grid = new Array(20).fill(null), gu = new Array(20).fill(null);
+  grid[0] = 4; gu[0] = 'u1'; grid[1] = 4; gu[1] = 'u2';
+  for (let i = 0; i < 4; i++) E.applyEvolution(g, grid, gu);
+  const elig = E.eligibleUidsOf(g, 4);
+  check(elig.length === 2, '同种 2 只都达标时 eligibleUidsOf 返回 2 只');
+  const r = E.evolve(g, elig);
+  check(r.ok && g.pool[0] === 5 && g.pool[1] === 5, '批量进化把这 2 只一起变为二阶');
+  check(E.evolve(g, ['u1']).ok === false, '已进化/未达标的 uid 不能再进化');
+}
+{
+  // 新加入的卡从 0 次起算，达标自然晚于早加入的
+  const g = E.createGame(3);
+  g.phase = 'choosing'; g.offer = [4]; g.spinsLeft = 3;
+  const c = E.choose(g, 4);
+  check(c.uid && g.evoByUid[c.uid] === 0, 'choose 给新卡分配独立 uid 且从 0 次起算');
+  check(g.uids.length === g.pool.length, 'uids 与 pool 等长');
+  const prog = E.evoProgressOf(g, 4);
+  check(prog.threshold === 4, 'evoProgressOf 返回当前进化阈值');
+}
+{
+  // rollGrid 同步产出每格 uid，与卡池成员一一对应
+  const g = E.createGame(11);
+  E.rollGrid(g);
+  check(Array.isArray(g.gridUids) && g.gridUids.length === 20, 'rollGrid 同步产出 20 格 uid');
+  const filledUids = g.gridUids.filter(u => u != null);
+  check(filledUids.length === 3 && new Set(filledUids).size === 3, '每格 uid 与卡池成员一一对应（无重复）');
 }
 // ---- 特殊能力 ----
 {
@@ -209,8 +237,8 @@ function runGame(seed, strategy) {
     guard++;
     if (g.phase === 'spinning') {
       const res = E.spin(g);
-      // 模拟玩家在每转结束后立刻确认进化
-      (res.pending || []).forEach(p => { if (E.canEvolve(g, p.from)) E.evolve(g, p.from); });
+      // 模拟玩家在每转结束后立刻逐只确认进化（按 uid）
+      (res.pending || []).forEach(p => { if (E.canEvolve(g, p.uid)) E.evolve(g, p.uid); });
     } else if (g.phase === 'choosing') {
       let pick = null;
       if (strategy === 'greedy') {
