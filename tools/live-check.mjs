@@ -34,6 +34,7 @@ function get(path, redirects) {
       res.on('end', () => resolve({
         status: res.statusCode,
         ok: res.statusCode >= 200 && res.statusCode < 300,
+        type: res.headers['content-type'] || '',
         text: Buffer.concat(chunks).toString('utf8'),
         bytes: Buffer.concat(chunks).length
       }));
@@ -114,11 +115,13 @@ const missing = [];
 for (let i = 0; i < IDS.length; i += 10) {
   const batch = IDS.slice(i, i + 10);
   const rs = await Promise.all(batch.map(id => get('/assets/pokemon/' + id + '.png?v=' + V)));
-  rs.forEach((r, k) => { if (r.ok && r.bytes > 100) spritesOk++; else missing.push(batch[k]); });
+  rs.forEach((r, k) => { if (r.ok && /image\/png/i.test(r.type) && r.bytes > 100) spritesOk++; else missing.push(batch[k]); });
 }
 check(spritesOk === 50, '50 只精灵图全部可访问 (' + spritesOk + '/50)' + (missing.length ? ' 缺失:' + missing.join(',') : ''));
-const old361 = await get('/assets/pokemon/361.png');
-check(!old361.ok, '退役的 361.png 已清理');
+// Cloudflare Pages 对不存在的路径走 SPA fallback（返回 index.html，HTTP 200 / text/html），
+// 因此不能用 HTTP 状态判断是否残留，必须看 content-type 是否为真实 PNG。
+const old361 = await get('/assets/pokemon/361.png?v=' + V);
+check(!/image\/png/i.test(old361.type), '退役的 361.png 已清理（SPA fallback 返回首页 HTML 不算残留）');
 
 // ---- 在线能力设计页（其它会话新增，验证未被覆盖）----
 const design = await get('/ability-design.html');
