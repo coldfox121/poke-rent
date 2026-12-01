@@ -124,6 +124,45 @@ check(E.neighbors(1).length === 5, '边中 5 邻居');
   const ice3 = new Array(20).fill(null); ice3[0] = 86; ice3[1] = 87; ice3[2] = 131;
   check(E.cellGain(131, ice3, 2) === 4, '乘浪在场上 3 只冰属性时 +3');
 }
+// ---- 结算分解（调试窗口展示用）：纯加法字段，必须与实际收益严格对得上 ----
+{
+  const aura = new Array(20).fill(null); aura[0] = 37; aura[1] = 4;
+  const auraD = E.cellDetail(4, aura, 1);
+  check(!!auraD.parts && auraD.parts.aura === 1
+    && auraD.parts.auraFrom.length === 1 && auraD.parts.auraFrom[0].id === 37,
+    '结算分解：光环加成记录提供者与数值');
+  check(auraD.parts.base + auraD.parts.counterGain + auraD.parts.ability + auraD.parts.aura === auraD.gain,
+    '结算分解各项之和等于总收益（光环）');
+
+  const sup = new Array(20).fill(null); sup[0] = 86; sup[1] = 1;
+  const supD = E.cellDetail(1, sup, 1);
+  check(supD.parts.suppressedBy === 0 && supD.parts.base === 1 && supD.gain === 0,
+    '结算分解：压制记录来源格，收益归零但基础仍展示');
+
+  const abD = E.cellDetail(86, sup, 0);
+  check(abD.parts.ability === 1 && abD.parts.effs.length > 0 && abD.parts.effs[0].note.includes('不产出'),
+    '结算分解：能力逐条给出推导说明');
+  check(abD.parts.base + abD.parts.counterGain + abD.parts.ability + abD.parts.aura === abD.gain,
+    '结算分解各项之和等于总收益（克制+能力）');
+
+  // 随机布阵恒等式：任何盘面下，逐项分解之和都必须等于该格实际收益
+  let mismatch = 0, checkedCells = 0;
+  const ids = Object.keys(D.POKEMON).map(Number);
+  for (let t = 0; t < 200; t++) {
+    const gd = new Array(20).fill(null);
+    for (let i = 0; i < 20; i++) if (Math.random() < 0.55) gd[i] = ids[Math.floor(Math.random() * ids.length)];
+    for (let i = 0; i < 20; i++) {
+      if (!gd[i]) continue;
+      const r = E.cellDetail(gd[i], gd, i), p = r.parts;
+      if (!p) { mismatch++; continue; }
+      checkedCells++;
+      const expect = r.suppressed ? 0 : (p.zero ? p.ability + p.aura : p.base + p.counterGain + p.ability + p.aura);
+      if (r.gain !== expect) mismatch++;
+    }
+  }
+  check(mismatch === 0 && checkedCells > 1000,
+    `200 组随机布阵 × ${checkedCells} 格：分解之和与实际收益完全一致（无漏算）`);
+}
 // ---- 12 属性克制表 ----
 {
   const T = D.TYPES;

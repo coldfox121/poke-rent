@@ -7,7 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 
 const BASE = process.argv[2] || 'https://poke-rent.pages.dev';
-const V = '17';
+const V = '18';
 const IDS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,25,26,27,37,43,
   50,51,54,58,60,63,64,65,66,67,68,74,75,76,81,86,87,95,96,106,109,125,127,131,140,144];
 
@@ -66,7 +66,7 @@ check(css.text.includes('.dex-grid') && css.text.includes('max-height:88vh'), '�
 const js = await get('/js/data.js?v=' + V);
 check(js.ok, 'data.js 可访问');
 check(js.text.includes('saveVersion: 7'), '存档版本 saveVersion=7（361→131 纯加法迁移）');
-check(js.text.includes('cacheVersion: 17'), '缓存版本 cacheVersion=17');
+check(js.text.includes('cacheVersion: 18'), '缓存版本 cacheVersion=18');
 check(js.text.includes('全部出自初代 151') || js.text.includes('初代 151'), '数据层标注初代 151 来源');
 ['fighting:', 'flying:', 'poison:', 'rock:', 'bug:', 'psychic:'].forEach(k =>
   check(js.text.includes(k), '12 属性含 ' + k.replace(':', '')));
@@ -96,6 +96,9 @@ check(eng.text.includes('function applyEvolution') && eng.text.includes('functio
 check(eng.text.includes('function evolve') && eng.text.includes('to = POKEMON[from].evolveTo'), '链式 evolveTo（三段进化天然支持）已部署');
 check(eng.text.includes('function eligibleUidsOf') && eng.text.includes('function evoProgressOf'), '单独/批量进化判定已部署');
 check(eng.text.includes('function rarityWeights') && eng.text.includes('function rollOffer'), '稀有度三选一抽取已部署');
+check(eng.text.includes('auraFrom') && eng.text.includes('suppressBy'), '单格结算记录光环/压制来源（调试明细用）');
+check(eng.text.includes('out.items.push') && eng.text.includes('note ='), '特殊能力逐条产出推导说明');
+check(eng.text.includes('parts: parts'), 'cellDetail 返回完整算式分解（纯加法字段）');
 
 const ui = await get('/js/ui.js?v=' + V);
 check(ui.ok, 'ui.js 可访问');
@@ -109,6 +112,9 @@ check(ui.text.includes('Object.keys(POKEMON).length'), '图鉴计数动态取只
 check(ui.text.includes("POKEMON[mon.evolveTo].base"), '图鉴详情基础值不再写死 3 金');
 check(ui.text.includes('Object.keys(TYPES).forEach') && ui.text.includes('t.beats.map'),
   '规则页 12 属性克制表由 TYPES 动态渲染');
+check(ui.text.includes('debug-pool-wrap') && ui.text.includes('can-del'), '调试窗口宝可梦池删除区已部署');
+check(ui.text.includes('debugDragFrom') && ui.text.includes("kind === 'cell'"), '调试格子拖动移动/交换已部署');
+check(ui.text.includes('debugResultHtml') && ui.text.includes('dbg-calc'), '调试结算明细（能力与算式）已部署');
 
 // ---- 50 张精灵图 ----
 let spritesOk = 0;

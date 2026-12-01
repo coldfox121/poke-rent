@@ -225,7 +225,7 @@
     rentCount: RENT.length,
     rarityBoost: 1.2,     // 坂木的契约 / 神奇糖果每层的稀有度倍率
     saveVersion: 7,       // v7：361 雪童子退役 → 131 拉普拉斯（纯加法迁移）
-    cacheVersion: 17
+    cacheVersion: 18
   };
 
   // 演出时序（毫秒）：集中放置，后续接调速 UI 时只需覆盖这里

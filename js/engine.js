@@ -223,10 +223,14 @@
   }
 
   // 预扫描全盘能力：先标记压制，再汇总光环与目标增益，保证结算顺序不影响结果
+  // auraFrom / suppressBy 只记录「这份加成是谁给的」，仅供调试窗口展示，不参与任何计算
   function buildAbilityCtx(grid) {
     var n = grid.length;
     var aura = new Array(n).fill(0);
     var suppressed = new Array(n).fill(false);
+    // 先一次性初始化全部格子的来源容器，避免「先给后面的格子记了来源、再被后续初始化覆盖」
+    var auraFrom = new Array(n), suppressBy = new Array(n);
+    for (var q = 0; q < n; q++) { auraFrom[q] = []; suppressBy[q] = -1; }
 
     // 1. 控制类先标记被压制的格子（被压制者不产出，也不提供增益）
     for (var i = 0; i < n; i++) {
@@ -235,7 +239,10 @@
       var nb = neighbors(i);
       for (var k = 0; k < nb.length; k++) {
         var other = POKEMON[grid[nb[k]]];
-        if (other && TYPES[mon.type].beats.indexOf(other.type) >= 0) suppressed[nb[k]] = true;
+        if (other && TYPES[mon.type].beats.indexOf(other.type) >= 0) {
+          suppressed[nb[k]] = true;
+          if (suppressBy[nb[k]] < 0) suppressBy[nb[k]] = i;
+        }
       }
     }
 
@@ -259,55 +266,85 @@
             if (eff.targetType && tmon.type !== eff.targetType) continue;
             var add = Math.min(eff.value, cap - added);
             aura[ti] += add; added += add;
+            if (add > 0) auraFrom[ti].push({ from: s, id: sid, name: smon.ability.name, value: add });
           }
         } else if (eff.kind === 'counterTargetFlat') {
           var cnb = neighbors(s);
           for (var c = 0; c < cnb.length; c++) {
             var cmon = POKEMON[grid[cnb[c]]];
-            if (cmon && TYPES[smon.type].beats.indexOf(cmon.type) >= 0) aura[cnb[c]] += eff.value;
+            if (cmon && TYPES[smon.type].beats.indexOf(cmon.type) >= 0) {
+              aura[cnb[c]] += eff.value;
+              auraFrom[cnb[c]].push({ from: s, id: sid, name: smon.ability.name, value: eff.value });
+            }
           }
         }
       }
     }
-    return { aura: aura, suppressed: suppressed };
+    return { aura: aura, auraFrom: auraFrom, suppressed: suppressed, suppressBy: suppressBy };
   }
 
-  // 自身能力加金；返回 { gain, zero, labels }，labels 供演出逐条跳动
+  // 自身能力加金；返回 { gain, zero, labels, items }
+  // labels 供演出逐条跳动（只记生效的）；items 记录每条效果的数值与推导说明，供调试窗口展示完整算式
   function selfAbilityGain(mon, grid, idx, count) {
-    var out = { gain: 0, zero: false, labels: [] };
+    var out = { gain: 0, zero: false, labels: [], items: [] };
     var effects = (mon.ability && mon.ability.effects) || [];
     var nb = neighbors(idx), name = mon.ability ? mon.ability.name : '能力';
+    var r = Math.floor(idx / CONFIG.cols);
     for (var i = 0; i < effects.length; i++) {
-      var eff = effects[i], v = 0;
-      if (eff.kind === 'flat') v = eff.value;
-      else if (eff.kind === 'counterFlat') v = Math.min(eff.value * count, eff.max != null ? eff.max : Infinity);
-      else if (eff.kind === 'suppress') v = eff.value;
-      else if (eff.kind === 'noCounterFlat') v = count === 0 ? eff.value : 0;
-      else if (eff.kind === 'selfZero') out.zero = true;
-      else if (eff.kind === 'positionFlat') {
-        if (eff.bottomRow != null && Math.floor(idx / CONFIG.cols) === CONFIG.rows - 1) v = eff.bottomRow;
-        else if (isCorner(idx)) v = eff.corner || 0;
-        else if (isEdge(idx)) v = eff.edge || 0;
-        else v = eff.inner || 0;
+      var eff = effects[i], v = 0, note = '';
+      if (eff.kind === 'flat') {
+        v = eff.value;
+        note = '自身固定 +' + eff.value;
+      } else if (eff.kind === 'counterFlat') {
+        v = Math.min(eff.value * count, eff.max != null ? eff.max : Infinity);
+        note = '每克制 1 个 +' + eff.value + '，本格克制 ' + count + ' 个'
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
+      } else if (eff.kind === 'suppress') {
+        v = eff.value;
+        note = '克制 ' + count + ' 个邻居使其本转不产出，自身 +' + eff.value;
+      } else if (eff.kind === 'noCounterFlat') {
+        v = count === 0 ? eff.value : 0;
+        note = count === 0 ? '没有被任何邻居克制 → +' + eff.value : '被 ' + count + ' 个邻居克制，不生效';
+      } else if (eff.kind === 'selfZero') {
+        out.zero = true;
+        note = '自身产出归零';
+      } else if (eff.kind === 'positionFlat') {
+        var pos;
+        if (eff.bottomRow != null && r === CONFIG.rows - 1) { v = eff.bottomRow; pos = '底行'; }
+        else if (isCorner(idx)) { v = eff.corner || 0; pos = '角落'; }
+        else if (isEdge(idx)) { v = eff.edge || 0; pos = '边缘'; }
+        else { v = eff.inner || 0; pos = '内部'; }
+        note = '位于' + pos + ' → +' + v;
       } else if (eff.kind === 'nearbyCountFlat') {
         var cnt = 0;
         for (var a = 0; a < nb.length; a++) if (POKEMON[grid[nb[a]]]) cnt++;
         v = Math.min(eff.value * cnt, eff.max != null ? eff.max : Infinity);
+        note = '相邻 ' + cnt + ' 只宝可梦 × ' + eff.value
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
       } else if (eff.kind === 'nearbyTypeFlat') {
-        var tc = 0;
+        var tc = 0, tn = TYPES[eff.type] ? TYPES[eff.type].name : eff.type;
         for (var b = 0; b < nb.length; b++) {
           var om = POKEMON[grid[nb[b]]];
           if (om && om.type === eff.type) tc++;
         }
         v = Math.min(eff.value * tc, eff.max != null ? eff.max : Infinity);
+        note = '相邻 ' + tc + ' 只' + tn + '属性 × ' + eff.value
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
       } else if (eff.kind === 'typeCountFlat') {
-        var total = 0;
+        var total = 0, tn2 = TYPES[eff.type] ? TYPES[eff.type].name : eff.type;
         for (var d = 0; d < grid.length; d++) {
           var dm = POKEMON[grid[d]];
           if (dm && dm.type === eff.type) total++;
         }
         v = total >= eff.n ? eff.value : 0;
+        note = '场上' + tn2 + '属性 ' + total + ' 只（需 ' + eff.n + ' 只）→ ' + (v ? '+' + v : '不生效');
+      } else if (eff.kind === 'neighborFlat') {
+        note = '给相邻' + (eff.targetType ? (TYPES[eff.targetType] ? TYPES[eff.targetType].name + '属性' : '') : '')
+          + '宝可梦各 +' + eff.value + (eff.max != null ? '（合计上限 +' + eff.max + '）' : '') + '，自身不加';
+      } else if (eff.kind === 'counterTargetFlat') {
+        note = '给被自己克制的邻居各 +' + eff.value + '，自身不加';
       }
+      out.items.push({ kind: eff.kind, value: v, note: note });
       if (v > 0) { out.gain += v; out.labels.push(name); }
     }
     return out;
@@ -316,7 +353,7 @@
   // 结算单格：克制收益 + 特殊能力收益 + 光环收益；被压制格本转归零
   function cellDetail(speciesId, grid, idx, ctx) {
     var mon = POKEMON[speciesId];
-    if (!mon) return { gain: 0, count: 0, types: [], links: [] };
+    if (!mon) return { gain: 0, count: 0, types: [], links: [], parts: null };
     ctx = ctx || buildAbilityCtx(grid);
     var type = TYPES[mon.type], count = 0, types = [], links = [], nb = neighbors(idx);
     for (var i = 0; i < nb.length; i++) {
@@ -329,23 +366,47 @@
         if (types.indexOf(nm) < 0) types.push(nm);
       }
     }
+    // parts：完整算式分解，纯加法字段，只有调试窗口读取，不参与任何计算
+    var parts = {
+      base: mon.base,
+      count: count,
+      baseGain: 0,
+      counterGain: 0,
+      ability: 0,
+      abilityName: mon.ability ? mon.ability.name : '',
+      abilityText: mon.ability ? mon.ability.text : '',
+      effs: [],
+      aura: 0,
+      auraFrom: [],
+      zero: false,
+      suppressedBy: -1
+    };
     if (ctx.suppressed[idx]) {
-      return { gain: 0, count: count, types: types, links: [], suppressed: true };
+      parts.suppressedBy = ctx.suppressBy ? ctx.suppressBy[idx] : -1;
+      parts.baseGain = count === 0 ? mon.base : mon.base * CONFIG.bonusMultiplier * count;
+      parts.counterGain = parts.baseGain - mon.base;
+      return { gain: 0, count: count, types: types, links: [], suppressed: true, parts: parts };
     }
     var gain = count === 0 ? mon.base : mon.base * CONFIG.bonusMultiplier * count;
+    parts.baseGain = gain;
+    parts.counterGain = gain - mon.base;
     if (mon.ability) {
       var ab = selfAbilityGain(mon, grid, idx, count);
-      if (ab.zero) gain = 0;
+      if (ab.zero) { gain = 0; parts.zero = true; }
       gain += ab.gain;
+      parts.ability = ab.gain;
+      parts.effs = ab.items;
       for (var l = 0; l < ab.labels.length; l++) {
         links.push({ kind: 'ability', target: idx, label: ab.labels[l] });
       }
     }
     if (ctx.aura[idx] > 0) {
       gain += ctx.aura[idx];
+      parts.aura = ctx.aura[idx];
+      parts.auraFrom = (ctx.auraFrom && ctx.auraFrom[idx]) || [];
       links.push({ kind: 'ability', target: idx, label: '光环' });
     }
-    return { gain: gain, count: count, types: types, links: links };
+    return { gain: gain, count: count, types: types, links: links, parts: parts };
   }
 
   function cellGain(speciesId, grid, idx) {

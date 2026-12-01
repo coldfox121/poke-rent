@@ -301,14 +301,43 @@ check(await page.$eval('#debug-layer', el => el.style.display) === 'flex', '连�
 check(await page.$$eval('.debug-cell', els => els.length) === 20, '调试窗口与实战盘面一致（5×4）');
 check(await page.$eval('.debug-cell.center', el => !!el), '调试窗口默认有结算目标格');
 check(await page.$$eval('.debug-chip', els => els.length) === 50, '调试窗口可选 50 只宝可梦');
-// 点选小火龙放入结算目标格
+check(await page.$eval('.debug-pool-hint', el => el.textContent.includes('删除')), '宝可梦池标注为单格删除区');
+
+const dbgName = i => page.$eval(`.debug-cell[data-i="${i}"] .nm`, el => el.textContent).catch(() => null);
+// 真实 DragEvent 序列：dragstart → dragenter → dragover → drop → dragend
+const dbgDrag = (fromSel, toSel) => page.evaluate((a, b) => {
+  const from = document.querySelector(a), to = document.querySelector(b), dt = new DataTransfer();
+  from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  to.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  from.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+}, fromSel, toSel);
+
+// 小火龙放中心格、妙蛙种子放隔壁：结算应逐项列出能力与克制算式
+await page.click('.debug-chip[data-id="1"]');
+await page.click('.debug-cell[data-i="6"]');
 await page.click('.debug-chip[data-id="4"]');
 await page.click('.debug-cell.center');
 await page.click('#dbg-settle');
-check(await page.$eval('#debug-result', el => el.textContent.includes('结算') && el.textContent.includes('金')),
-  '调试窗口结算目标格并给出收益');
+const settleTxt = await page.$eval('#debug-result', el => el.textContent);
+check(settleTxt.includes('合计') && settleTxt.includes('金'), '调试窗口结算目标格并给出收益');
+check(settleTxt.includes('能力 · ') && settleTxt.includes('基础产出'), '结算明细列出能力名与基础产出');
+check(settleTxt.includes('克制奖励') && settleTxt.includes('1 + 1×2×1 = 2'), '结算明细写清克制奖励的乘法过程');
+check(await page.$$eval('#debug-result .dbg-row', els => els.length) >= 3, '结算明细按项分行展示');
+
+// 拖动：6 号妙蛙种子拖到空格 0＝移动
+await page.click('.debug-chip[data-id="1"]'); // 取消之前的选中态
+await dbgDrag('.debug-cell[data-i="6"]', '.debug-cell[data-i="0"]');
+check((await dbgName(0)) === '妙蛙种子' && (await dbgName(6)) === null, '调试格子支持拖动移动（拖到空格）');
+// 拖到占用格＝交换：0(妙蛙种子) ↔ 7(小火龙)
+await dbgDrag('.debug-cell[data-i="0"]', '.debug-cell[data-i="7"]');
+check((await dbgName(0)) === '小火龙' && (await dbgName(7)) === '妙蛙种子', '拖到占用格交换两只位置');
+// 拖回宝可梦池＝只删这一格
+await dbgDrag('.debug-cell[data-i="0"]', '.debug-pool');
+check((await dbgName(0)) === null && (await dbgName(7)) === '妙蛙种子', '拖回宝可梦池删除单个格子');
+
 // 取消选中后点击左上角，把结算目标切到角落
-await page.click('.debug-chip[data-id="4"]');
 await page.click('.debug-cell[data-i="0"]');
 check(await page.$eval('.debug-cell[data-i="0"]', el => el.classList.contains('center')), '结算目标可自由切到角落');
 await page.click('#dbg-settle');

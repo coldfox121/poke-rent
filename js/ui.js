@@ -35,6 +35,7 @@
   // 管理员调试：连点进度 5 次输入密码后开启 5×4 单格结算测试
   var DEBUG_PASSWORD = '1997121', debugClicks = 0, debugClickAt = 0;
   var debugGrid = new Array(D.CONFIG.cellCount).fill(null), debugPick = null, debugCenter = 7;
+  var debugDragFrom = -1, debugClickGuard = false;
 
   function $(id) { return document.getElementById(id); }
   function v(path) { return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'v=' + CACHE_V; }
@@ -882,19 +883,21 @@
   // 管理员调试窗口：连点进度 5 次 → 输入密码 → 与实战一致的 5×4 盘面单格结算测试
   function showDebug() {
     var html = '<h2>调试 · 单格结算测试</h2>'
-      + '<div class="lead">拖动宝可梦到任意格；未选中宝可梦时，点击格子切换「结算目标」。'
-      + '目标格按真实 8 邻域规则结算，可测试角落、边缘与内部格。</div>';
+      + '<div class="lead">从下方宝可梦池拖入格子；拖动格子里的宝可梦到别的格＝移动（目标格已有宝可梦则两者交换）。'
+      + '把它拖回下方宝可梦池松手＝删除该格。未选中宝可梦时，点击格子切换「结算目标」。</div>';
     html += '<div class="debug-grid" id="debug-grid">';
     for (var i = 0; i < D.CONFIG.cellCount; i++) {
       html += '<div class="debug-cell" data-i="' + i + '"></div>';
     }
     html += '</div><div class="debug-result" id="debug-result">选一个格子作为结算目标，放入宝可梦后点「结算目标格」。</div>';
-    html += '<div class="debug-pool" id="debug-pool">';
+    html += '<div class="debug-pool-wrap" id="debug-pool-wrap">'
+      + '<div class="debug-pool-hint">宝可梦池 · 把格子里的宝可梦拖到这里松手即可删除</div>'
+      + '<div class="debug-pool" id="debug-pool">';
     Object.keys(POKEMON).forEach(function (k) {
       var mon = POKEMON[k];
       html += '<div class="debug-chip" draggable="true" data-id="' + k + '"><img src="' + sprite(k) + '" alt="' + mon.name + '"><span>' + mon.name + '</span></div>';
     });
-    html += '</div><div class="modal-actions"><button class="btn" id="dbg-settle">结算目标格</button>'
+    html += '</div></div><div class="modal-actions"><button class="btn" id="dbg-settle">结算目标格</button>'
       + '<button class="btn btn-ghost" id="dbg-clear">清空</button>'
       + '<button class="btn btn-ghost" id="dbg-close">关闭</button></div>';
     $('debug-modal').innerHTML = html;
@@ -905,6 +908,51 @@
 
   function debugCoord(idx) {
     return '第 ' + (Math.floor(idx / D.CONFIG.cols) + 1) + ' 行第 ' + (idx % D.CONFIG.cols + 1) + ' 列';
+  }
+
+  // 结算明细：把「基础 / 克制 / 每条能力效果 / 光环来源 / 压制」逐行摊开，说明这个数是怎么来的
+  function debugResultHtml(id, d) {
+    var mon = POKEMON[id], p = d.parts || {}, ty = TYPES[mon.type];
+    var h = '<div class="dbg-head"><b>' + mon.name + '</b>'
+      + '<span class="dbg-ty" style="background:' + ty.color + '">' + ty.name + '</span>'
+      + '<span class="dbg-loc">' + debugCoord(debugCenter) + '</span></div>';
+    if (mon.ability) {
+      h += '<div class="dbg-ability"><b>能力 · ' + mon.ability.name + '</b>'
+        + '<span>' + mon.ability.text + '</span></div>';
+    } else {
+      h += '<div class="dbg-ability"><b>能力</b><span>无特殊能力</span></div>';
+    }
+    h += '<div class="dbg-calc">';
+    h += '<div class="dbg-row"><span class="k">基础产出</span><span class="c"></span><b>+' + p.base + '</b></div>';
+    if (p.count > 0) {
+      h += '<div class="dbg-row"><span class="k">克制奖励</span><span class="c">克 ' + p.count + ' 个（' + d.types.join('、') + '）· '
+        + p.base + ' + ' + p.base + '×' + D.CONFIG.bonusMultiplier + '×' + p.count + ' = ' + p.baseGain + '</span>'
+        + '<b>+' + p.counterGain + '</b></div>';
+    }
+    (p.effs || []).forEach(function (it) {
+      h += '<div class="dbg-row"><span class="k">能力 · ' + (mon.ability ? mon.ability.name : '') + '</span>'
+        + '<span class="c">' + it.note + '</span>'
+        + '<b>' + (it.value > 0 ? '+' + it.value : '—') + '</b></div>';
+    });
+    (p.auraFrom || []).forEach(function (a) {
+      var from = POKEMON[a.id];
+      h += '<div class="dbg-row aura"><span class="k">光环 · ' + (from ? from.name : '邻居') + '</span>'
+        + '<span class="c">来自「' + a.name + '」</span><b>+' + a.value + '</b></div>';
+    });
+    if (p.aura > 0 && !(p.auraFrom || []).length) {
+      h += '<div class="dbg-row aura"><span class="k">光环</span><span class="c">来自相邻宝可梦</span><b>+' + p.aura + '</b></div>';
+    }
+    h += '</div>';
+    if (d.suppressed) {
+      var sup = p.suppressedBy >= 0 && debugGrid[p.suppressedBy] ? POKEMON[debugGrid[p.suppressedBy]] : null;
+      h += '<div class="dbg-warn">✕ 被' + (sup ? ' <b>' + sup.name + '</b> 的「' + (sup.ability ? sup.ability.name : '能力') + '」' : '相邻宝可梦')
+        + ' 压制，本转不产出（基础与克制仍照算，但产出归零）</div>';
+    }
+    if (p.zero) {
+      h += '<div class="dbg-warn">✕ 「' + (mon.ability ? mon.ability.name : '能力') + '」使自身产出归零</div>';
+    }
+    h += '<div class="dbg-total">合计 <b>' + d.gain + '</b> 金</div>';
+    return h;
   }
 
   function renderDebugGrid() {
@@ -918,9 +966,13 @@
       if (id && POKEMON[id]) {
         var mon = POKEMON[id], ty = TYPES[mon.type];
         cell.classList.add('has-mon');
+        cell.setAttribute('draggable', 'true');
+        cell.title = '拖动可移动到别的格（占用格自动交换）；拖回下方宝可梦池松手删除';
         cell.innerHTML = '<img src="' + sprite(id) + '" alt="' + mon.name + '">'
           + '<span class="nm">' + mon.name + '</span><span class="ty" style="background:' + ty.color + '">' + ty.name + '</span>';
       } else {
+        cell.removeAttribute('draggable');
+        cell.removeAttribute('title');
         cell.textContent = (Math.floor(i / D.CONFIG.cols) + 1) + '-' + (i % D.CONFIG.cols + 1);
       }
       if (i === debugCenter) cell.classList.add('center');
@@ -932,6 +984,8 @@
   }
 
   function bindDebug() {
+    var grid = $('debug-grid'), wrap = $('debug-pool-wrap');
+
     Array.prototype.forEach.call(document.querySelectorAll('#debug-pool .debug-chip'), function (chip) {
       chip.onclick = function () {
         var id = parseInt(chip.dataset.id, 10);
@@ -939,24 +993,91 @@
         renderDebugGrid();
       };
       chip.ondragstart = function (ev) {
-        ev.dataTransfer.setData('text/plain', chip.dataset.id);
-        ev.dataTransfer.effectAllowed = 'copy';
+        debugDragFrom = -1;
+        ev.dataTransfer.setData('text/plain', 'id:' + chip.dataset.id);
+        ev.dataTransfer.effectAllowed = 'copyMove';
       };
     });
-    Array.prototype.forEach.call($('debug-grid').children, function (cell) {
-      cell.ondragover = function (ev) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; };
+
+    Array.prototype.forEach.call(grid.children, function (cell) {
+      var i = parseInt(cell.dataset.i, 10);
+
+      // 从格子拖出：拖到空格＝移动，拖到占用格＝交换，拖回宝可梦池＝删除
+      cell.ondragstart = function (ev) {
+        if (!debugGrid[i]) { ev.preventDefault(); return; }
+        debugDragFrom = i;
+        debugClickGuard = true;
+        ev.dataTransfer.setData('text/plain', 'cell:' + i);
+        ev.dataTransfer.effectAllowed = 'move';
+        cell.classList.add('dragging');
+        wrap.classList.add('can-del');
+      };
+      cell.ondragend = function () {
+        cell.classList.remove('dragging');
+        wrap.classList.remove('can-del');
+        debugDragFrom = -1;
+        setTimeout(function () { debugClickGuard = false; }, 0);
+      };
+      cell.ondragenter = function () { cell.classList.add('drop-hover'); };
+      cell.ondragover = function (ev) {
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = debugDragFrom >= 0 ? 'move' : 'copy';
+      };
+      cell.ondragleave = function (ev) {
+        if (!cell.contains(ev.relatedTarget)) cell.classList.remove('drop-hover');
+      };
       cell.ondrop = function (ev) {
         ev.preventDefault();
-        var id = parseInt(ev.dataTransfer.getData('text/plain'), 10);
-        if (POKEMON[id]) { debugGrid[parseInt(cell.dataset.i, 10)] = id; renderDebugGrid(); }
+        ev.stopPropagation();
+        cell.classList.remove('drop-hover');
+        var sp = (ev.dataTransfer.getData('text/plain') || '').split(':');
+        var kind = sp[0], val = parseInt(sp[1], 10);
+        if (kind === 'cell' && debugGrid[val]) {
+          var moving = debugGrid[val], target = debugGrid[i];
+          debugGrid[i] = moving;
+          debugGrid[val] = target;
+          $('debug-result').textContent = target
+            ? '已交换：' + POKEMON[moving].name + ' ↔ ' + POKEMON[target].name
+            : '已移动：' + POKEMON[moving].name + ' → ' + debugCoord(i);
+        } else if (kind === 'id' && POKEMON[val]) {
+          debugGrid[i] = val;
+        }
+        debugPick = null;
+        debugDragFrom = -1;
+        wrap.classList.remove('can-del');
+        renderDebugGrid();
       };
       cell.onclick = function () {
-        var i = parseInt(cell.dataset.i, 10);
+        if (debugClickGuard) { debugClickGuard = false; return; } // 拖动结束不误触发点击
         if (debugPick) debugGrid[i] = debugPick; // 选中宝可梦时点击 = 放入
         else debugCenter = i;                     // 未选中时点击 = 切换结算目标
         renderDebugGrid();
       };
     });
+
+    // 整块宝可梦池都是删除区：只接受从格子拖出的宝可梦，松手即清空该格
+    wrap.ondragenter = function () { if (debugDragFrom >= 0) wrap.classList.add('can-del'); };
+    wrap.ondragover = function (ev) {
+      if (debugDragFrom < 0) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+    };
+    wrap.ondragleave = function (ev) {
+      if (!wrap.contains(ev.relatedTarget)) wrap.classList.remove('can-del');
+    };
+    wrap.ondrop = function (ev) {
+      if (debugDragFrom < 0) return;
+      ev.preventDefault();
+      var from = parseInt((ev.dataTransfer.getData('text/plain') || '').split(':')[1], 10);
+      if (debugGrid[from]) {
+        var name = POKEMON[debugGrid[from]].name;
+        debugGrid[from] = null;
+        $('debug-result').textContent = '已删除 ' + name + '（' + debugCoord(from) + '）。';
+      }
+      wrap.classList.remove('can-del');
+      debugDragFrom = -1;
+      renderDebugGrid();
+    };
     $('dbg-settle').onclick = function () {
       var id = debugGrid[debugCenter];
       var box = $('debug-result');
@@ -964,14 +1085,7 @@
         box.textContent = '请先给「结算目标」格放入宝可梦（' + debugCoord(debugCenter) + '）。';
         return;
       }
-      var mon = POKEMON[id], d = E.cellDetail(id, debugGrid, debugCenter);
-      var nb = E.neighbors(debugCenter).length, names = [];
-      (d.links || []).forEach(function (l) { names.push(POKEMON[debugGrid[l.target]].name); });
-      box.innerHTML = '<b>' + mon.name + '</b>（基础 ' + mon.base + '）· 目标 ' + debugCoord(debugCenter)
-        + '<div class="rule-note">邻域 ' + nb + ' 格 · 被克制邻居 <b>' + d.count + '</b> 个'
-        + (names.length ? '（' + names.join('、') + '）' : '') + '</div>'
-        + ' → 结算 <b class="big">' + d.gain + '</b> 金'
-        + '<div class="rule-note">' + (d.count ? mon.base + ' + ' + mon.base + '×2×' + d.count + ' = ' + d.gain : '无克制邻居，仅基础值 ' + mon.base) + '</div>';
+      box.innerHTML = debugResultHtml(id, E.cellDetail(id, debugGrid, debugCenter));
     };
     $('dbg-clear').onclick = function () {
       debugGrid = new Array(D.CONFIG.cellCount).fill(null);
