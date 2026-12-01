@@ -110,27 +110,82 @@ check(E.neighbors(1).length === 5, '边中 5 邻居');
   const filledUids = g.gridUids.filter(u => u != null);
   check(filledUids.length === 3 && new Set(filledUids).size === 3, '每格 uid 与卡池成员一一对应（无重复）');
 }
-// ---- 特殊能力 ----
+// ---- 特殊能力：12 属性各一个独占机制，跨属性零重复 ----
 {
+  // 地面·掘地：只看站位
   const corner = new Array(20).fill(null); corner[0] = 50;
-  check(E.cellGain(50, corner, 0) === 4, '地鼠在角落 +3');
-  const bottom = new Array(20).fill(null); bottom[15] = 43;
-  check(E.cellGain(43, bottom, 15) === 4, '走路草在底行 +3');
-  const aura = new Array(20).fill(null); aura[0] = 37; aura[1] = 4;
-  check(E.cellGain(4, aura, 1) === 2, '暖炉给相邻火属性 +1');
+  check(E.cellGain(50, corner, 0) === 3, '地面·掘地：地鼠在角落 +2');
+  // 草·共生：相邻有人就长，不分属性
+  const grassN = new Array(20).fill(null); grassN[7] = 43; grassN[6] = 4; grassN[8] = 25;
+  check(E.cellGain(43, grassN, 7) === 3, '草·共生：走路草相邻 2 只 +2');
+  // 火·侵略：克制的邻居越多越猛
+  const fireC = new Array(20).fill(null); fireC[7] = 37; fireC[6] = 1;
+  check(E.cellGain(37, fireC, 7) === 3, '火·侵略：六尾克制 1 个邻居 +1');
+  // 水·抱团：相邻同类越多越强
+  const waterN = new Array(20).fill(null); waterN[7] = 60; waterN[6] = 7; waterN[8] = 8;
+  check(E.cellGain(60, waterN, 7) === 5, '水·抱团：蚊香蝌蚪相邻 2 只水 +4');
+  // 电·孤高：周围没有可克制的目标才爆发
+  const elec = new Array(20).fill(null); elec[7] = 125;
+  check(E.cellGain(125, elec, 7) === 4, '电·孤高：电击无人克制时 +3');
+  // 冰·冻结：压制被自己克制的邻居
   const suppress = new Array(20).fill(null); suppress[0] = 86; suppress[1] = 1;
-  check(E.cellGain(1, suppress, 1) === 0, '冰息压制被自己克制的邻居');
-  check(E.cellGain(86, suppress, 0) === 3, '冰息自身：克制 2 + 能力 1');
-  const ice3 = new Array(20).fill(null); ice3[0] = 86; ice3[1] = 87; ice3[2] = 131;
-  check(E.cellGain(131, ice3, 2) === 4, '乘浪在场上 3 只冰属性时 +3');
+  check(E.cellGain(1, suppress, 1) === 0, '冰·冻结：冰息压制被自己克制的邻居');
+  check(E.cellGain(86, suppress, 0) === 3, '冰·冻结：冰息自身克制 1 个 ×2 + 能力 1');
+  // 格斗·反击：被克制得越多反而越强
+  const fight = new Array(20).fill(null); fight[7] = 66; fight[6] = 16; fight[8] = 21;
+  check(E.cellGain(66, fight, 7) === 3, '格斗·反击：腕力被 2 个飞行克制 +2');
+  // 飞行·空袭：全场被自己克制的都算，不看相邻
+  const fly = new Array(20).fill(null); fly[0] = 16; fly[10] = 10; fly[15] = 11; fly[19] = 12;
+  check(E.cellGain(16, fly, 0) === 4, '飞行·空袭：波波全场 3 只虫 +3（均不相邻）');
+  // 毒·累积：场上毒属性够多才生效
+  const poi = new Array(20).fill(null); poi[7] = 13; poi[0] = 14; poi[19] = 15;
+  check(E.cellGain(13, poi, 7) === 4, '毒·累积：场上毒 3 只时毒针 +3');
+  // 岩石·岩壁：给相邻每只加钱，自己不加
+  const rock = new Array(20).fill(null); rock[0] = 74; rock[1] = 4;
+  check(E.cellGain(74, rock, 0) === 2, '岩石·岩壁：小拳石自身不加，只算基础与克制');
+  check(E.cellGain(4, rock, 1) === 2, '岩石·岩壁：小火龙吃到小拳石的 +1');
+  // 虫·拥挤：相邻挤满才一次性爆发
+  const bug = new Array(20).fill(null); bug[7] = 10; bug[6] = 4; bug[8] = 7; bug[12] = 25;
+  check(E.cellGain(10, bug, 7) === 4, '虫·拥挤：绿毛虫相邻 3 只（需 2）→ +3');
+  const bug1 = new Array(20).fill(null); bug1[7] = 10; bug1[6] = 4;
+  check(E.cellGain(10, bug1, 7) === 1, '虫·拥挤：相邻不足 2 只时不生效');
+  // 超能力·感应：相邻属性越杂越强
+  const psy = new Array(20).fill(null); psy[7] = 63; psy[6] = 4; psy[8] = 7; psy[12] = 25;
+  check(E.cellGain(63, psy, 7) === 4, '超能力·感应：凯西相邻 3 种属性 +3');
+}
+// ---- 属性方向独占：12 个属性各用一种机制，跨属性零重复 ----
+{
+  const ids = Object.keys(D.POKEMON).map(Number);
+  const kindTypes = {};
+  ids.forEach(id => {
+    const m = D.POKEMON[id];
+    m.ability.effects.forEach(e => {
+      if (e.kind === 'selfZero') return;
+      (kindTypes[e.kind] = kindTypes[e.kind] || new Set()).add(m.type);
+    });
+  });
+  const shared = Object.keys(kindTypes).filter(k => kindTypes[k].size > 1);
+  check(shared.length === 0, '12 属性能力机制互不重叠（每种机制只属于一个属性）');
+  const typeKinds = {};
+  ids.forEach(id => {
+    const m = D.POKEMON[id];
+    (typeKinds[m.type] = typeKinds[m.type] || new Set()).add(m.ability.effects.map(e => e.kind).join('+'));
+  });
+  check(Object.keys(typeKinds).length === 12, '12 个属性全部有独立能力方向');
+  check([
+    'nearbyCountFlat', 'counterFlat', 'nearbyTypeFlat', 'noCounterFlat', 'positionFlat',
+    'suppress', 'selfCounterFlat', 'preyFlat', 'typeCountFlat', 'auraFlat', 'crowdFlat',
+    'nearbyDiversityFlat'
+  ].every(k => kindTypes[k] && kindTypes[k].size === 1), '12 个属性方向各对应一种独占机制');
 }
 // ---- 结算分解（调试窗口展示用）：纯加法字段，必须与实际收益严格对得上 ----
 {
-  const aura = new Array(20).fill(null); aura[0] = 37; aura[1] = 4;
+  const aura = new Array(20).fill(null); aura[0] = 74; aura[1] = 4;
   const auraD = E.cellDetail(4, aura, 1);
   check(!!auraD.parts && auraD.parts.aura === 1
-    && auraD.parts.auraFrom.length === 1 && auraD.parts.auraFrom[0].id === 37,
-    '结算分解：光环加成记录提供者与数值');
+    && auraD.parts.auraFrom.length === 1 && auraD.parts.auraFrom[0].id === 74
+    && auraD.parts.auraFrom[0].from === 0,
+    '结算分解：岩壁光环记录提供者与来源格');
   check(auraD.parts.base + auraD.parts.counterGain + auraD.parts.ability + auraD.parts.aura === auraD.gain,
     '结算分解各项之和等于总收益（光环）');
 
@@ -222,11 +277,11 @@ check(E.neighbors(1).length === 5, '边中 5 邻居');
     const m = D.POKEMON[id];
     if (D.rarityTierOf(D.rarityScoreOf(m).total) !== m.rarity) bad++;
   });
-  check(bad === 0, '50 只档位全部与「≤4 普通 / 5~10 非凡 / ≥11 稀有」固定阈值一致');
+  check(bad === 0, '50 只档位全部与「≤5 普通 / 6~11 非凡 / ≥13 稀有」固定阈值一致');
   const dist = { common: 0, uncommon: 0, rare: 0 };
   ids.forEach(id => dist[D.POKEMON[id].rarity]++);
-  check(dist.common === 24 && dist.uncommon === 16 && dist.rare === 10,
-    '固定档位分布 24/16/10（与实时计算版本逐只一致，出现率零变化）');
+  check(dist.common === 24 && dist.uncommon === 15 && dist.rare === 11,
+    '固定档位分布 24/15/11（按新能力潜力分重新标定）');
   const byScore = {};
   ids.forEach(id => {
     const t = D.rarityScoreOf(D.POKEMON[id]).total;

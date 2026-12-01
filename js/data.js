@@ -36,29 +36,29 @@
     3:   { id: 3,   name: '妙蛙花',   type: 'grass',    base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
     43:  { id: 43,  name: '走路草',   type: 'grass',    base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     4:   { id: 4,   name: '小火龙',   type: 'fire',     base: 1, stage: 1, evolveTo: 5, rarity: 'common' },
-    5:   { id: 5,   name: '火恐龙',   type: 'fire',     base: 3, stage: 2, evolveTo: 6, rarity: 'rare' },
+    5:   { id: 5,   name: '火恐龙',   type: 'fire',     base: 3, stage: 2, evolveTo: 6, rarity: 'uncommon' },
     6:   { id: 6,   name: '喷火龙',   type: 'fire',     base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
     37:  { id: 37,  name: '六尾',     type: 'fire',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     58:  { id: 58,  name: '卡蒂狗',   type: 'fire',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     7:   { id: 7,   name: '杰尼龟',   type: 'water',    base: 1, stage: 1, evolveTo: 8, rarity: 'common' },
     8:   { id: 8,   name: '卡咪龟',   type: 'water',    base: 3, stage: 2, evolveTo: 9, rarity: 'uncommon' },
     9:   { id: 9,   name: '水箭龟',   type: 'water',    base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
-    54:  { id: 54,  name: '可达鸭',   type: 'water',    base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    54:  { id: 54,  name: '可达鸭',   type: 'water',    base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     60:  { id: 60,  name: '蚊香蝌蚪', type: 'water',    base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     25:  { id: 25,  name: '皮卡丘',   type: 'electric', base: 1, stage: 1, evolveTo: 26, rarity: 'common' },
     26:  { id: 26,  name: '雷丘',     type: 'electric', base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
-    81:  { id: 81,  name: '小磁怪',   type: 'electric', base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    81:  { id: 81,  name: '小磁怪',   type: 'electric', base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     125: { id: 125, name: '电击兽',   type: 'electric', base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     50:  { id: 50,  name: '地鼠',     type: 'ground',   base: 1, stage: 1, evolveTo: 51, rarity: 'common' },
     51:  { id: 51,  name: '三地鼠',   type: 'ground',   base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
-    95:  { id: 95,  name: '大岩蛇',   type: 'ground',   base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    95:  { id: 95,  name: '大岩蛇',   type: 'ground',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     27:  { id: 27,  name: '穿山鼠',   type: 'ground',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     86:  { id: 86,  name: '小海狮',   type: 'ice',      base: 1, stage: 1, evolveTo: 87, rarity: 'common' },
     87:  { id: 87,  name: '白海狮',   type: 'ice',      base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
-    131: { id: 131, name: '拉普拉斯', type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'common' },
-    144: { id: 144, name: '急冻鸟',   type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    131: { id: 131, name: '拉普拉斯', type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    144: { id: 144, name: '急冻鸟',   type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
     66:  { id: 66,  name: '腕力',     type: 'fighting', base: 1, stage: 1, evolveTo: 67, rarity: 'common' },
-    67:  { id: 67,  name: '豪力',     type: 'fighting', base: 3, stage: 2, evolveTo: 68, rarity: 'uncommon' },
+    67:  { id: 67,  name: '豪力',     type: 'fighting', base: 3, stage: 2, evolveTo: 68, rarity: 'rare' },
     68:  { id: 68,  name: '怪力',     type: 'fighting', base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
     106: { id: 106, name: '飞腿郎',   type: 'fighting', base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
     16:  { id: 16,  name: '波波',     type: 'flying',   base: 1, stage: 1, evolveTo: 17, rarity: 'common' },
@@ -70,9 +70,9 @@
     15:  { id: 15,  name: '大针蜂',   type: 'poison',   base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
     109: { id: 109, name: '瓦斯弹',   type: 'poison',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
     74:  { id: 74,  name: '小拳石',   type: 'rock',     base: 1, stage: 1, evolveTo: 75, rarity: 'common' },
-    75:  { id: 75,  name: '隆隆石',   type: 'rock',     base: 3, stage: 2, evolveTo: 76, rarity: 'uncommon' },
+    75:  { id: 75,  name: '隆隆石',   type: 'rock',     base: 3, stage: 2, evolveTo: 76, rarity: 'rare' },
     76:  { id: 76,  name: '隆隆岩',   type: 'rock',     base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
-    140: { id: 140, name: '化石盔',   type: 'rock',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    140: { id: 140, name: '化石盔',   type: 'rock',     base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
     10:  { id: 10,  name: '绿毛虫',   type: 'bug',      base: 1, stage: 1, evolveTo: 11, rarity: 'common' },
     11:  { id: 11,  name: '铁甲蛹',   type: 'bug',      base: 3, stage: 2, evolveTo: 12, rarity: 'uncommon' },
     12:  { id: 12,  name: '巴大蝶',   type: 'bug',      base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
@@ -83,76 +83,96 @@
     96:  { id: 96,  name: '催眠貘',   type: 'psychic',  base: 1, stage: 1, evolveTo: null, rarity: 'common' }
   };
 
-  // 特殊能力：同一条进化链严格同 kind、只按阶段放大数值（玩家不用重新学机制）
-  // 6 家族：board 铺场 / burst 爆发 / position 位置 / aura 光环 / control 控制 / environment 环境 / tradeoff 代价
+  // 特殊能力：一个属性对应一个独占机制，跨属性零重复（玩家看属性就知道怎么摆）
+  // 火·侵略 / 水·抱团 / 草·共生 / 电·孤高 / 地面·掘地 / 冰·冻结
+  // 格斗·反击 / 飞行·空袭 / 毒·累积 / 岩石·岩壁 / 虫·拥挤 / 超能力·感应
+  // 同一条进化链严格同 kind、只按阶段放大数值（玩家不用重新学机制）
   var ABILITIES = {
-    1:   { id: 'sprout',    name: '萌芽',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 2 }] },
-    2:   { id: 'lush',      name: '繁茂',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +4）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 4 }] },
-    3:   { id: 'bloom',     name: '盛放',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +6）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 6 }] },
-    43:  { id: 'root',      name: '扎根',     tag: 'position',    text: '位于底行时 +3 金，其他位置不生效。', effects: [{ kind: 'positionFlat', bottomRow: 3 }] },
-    4:   { id: 'flame',     name: '火苗',     tag: 'burst',       text: '每克制 1 个邻居额外 +1 金（最多 +3）。', effects: [{ kind: 'counterFlat', value: 1, max: 3 }] },
-    5:   { id: 'blaze',     name: '烈焰',     tag: 'burst',       text: '每克制 1 个邻居额外 +2 金（最多 +6）。', effects: [{ kind: 'counterFlat', value: 2, max: 6 }] },
-    6:   { id: 'inferno',   name: '烈焰喷发', tag: 'burst',       text: '每克制 1 个邻居额外 +3 金（最多 +9）。', effects: [{ kind: 'counterFlat', value: 3, max: 9 }] },
-    37:  { id: 'warmth',    name: '暖炉',     tag: 'aura',        text: '相邻的火属性宝可梦各 +1 金（最多 +2）。', effects: [{ kind: 'neighborFlat', value: 1, targetType: 'fire', max: 2 }] },
-    58:  { id: 'guard',     name: '守护',     tag: 'burst',       text: '每克制 1 个邻居额外 +1 金（最多 +3）。', effects: [{ kind: 'counterFlat', value: 1, max: 3 }] },
-    7:   { id: 'watergun',  name: '水枪',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 1, max: 2 }] },
-    8:   { id: 'hydro',     name: '水炮',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +2 金（最多 +4）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 2, max: 4 }] },
-    9:   { id: 'cannon',    name: '加农水炮', tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +3 金（最多 +6）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 3, max: 6 }] },
-    54:  { id: 'daze',      name: '发呆',     tag: 'tradeoff',    text: '自身产出归零，左右相邻格各 +2 金。', effects: [{ kind: 'selfZero' }, { kind: 'neighborFlat', value: 2, scope: 'leftRight' }] },
-    60:  { id: 'ripple',    name: '涟漪',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 1, max: 2 }] },
-    25:  { id: 'static',    name: '静电',     tag: 'burst',       text: '没有被任何邻居克制时 +2 金。', effects: [{ kind: 'noCounterFlat', value: 2 }] },
-    26:  { id: 'staticPlus',name: '静电·强化',tag: 'burst',       text: '没有被任何邻居克制时 +4 金。', effects: [{ kind: 'noCounterFlat', value: 4 }] },
-    81:  { id: 'magnet',    name: '磁力',     tag: 'aura',        text: '相邻的电属性宝可梦各 +1 金，自身 +1 金。', effects: [{ kind: 'flat', value: 1 }, { kind: 'neighborFlat', value: 1, targetType: 'electric' }] },
+    // 草·共生：相邻有人就长，不分属性
+    1:   { id: 'sprout',   name: '萌芽',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 2 }] },
+    2:   { id: 'lush',     name: '繁茂',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +4）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 4 }] },
+    3:   { id: 'bloom',    name: '盛放',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +6）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 6 }] },
+    43:  { id: 'clump',    name: '丛生',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +3）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 3 }] },
+    // 火·侵略：克制的邻居越多越猛
+    4:   { id: 'flame',    name: '火苗',     tag: 'burst',       text: '每克制 1 个邻居额外 +1 金（最多 +3）。', effects: [{ kind: 'counterFlat', value: 1, max: 3 }] },
+    5:   { id: 'blaze',    name: '烈焰',     tag: 'burst',       text: '每克制 1 个邻居额外 +2 金（最多 +6）。', effects: [{ kind: 'counterFlat', value: 2, max: 6 }] },
+    6:   { id: 'inferno',  name: '烈焰喷发', tag: 'burst',       text: '每克制 1 个邻居额外 +3 金（最多 +9）。', effects: [{ kind: 'counterFlat', value: 3, max: 9 }] },
+    58:  { id: 'charge',   name: '冲锋',     tag: 'burst',       text: '每克制 1 个邻居额外 +2 金（最多 +4）。', effects: [{ kind: 'counterFlat', value: 2, max: 4 }] },
+    37:  { id: 'ember',    name: '火种',     tag: 'burst',       text: '每克制 1 个邻居额外 +1 金（最多 +4）。', effects: [{ kind: 'counterFlat', value: 1, max: 4 }] },
+    // 水·抱团：相邻同类越多越强
+    7:   { id: 'watergun', name: '水枪',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 1, max: 2 }] },
+    8:   { id: 'hydro',    name: '水炮',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +2 金（最多 +4）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 2, max: 4 }] },
+    9:   { id: 'cannon',   name: '加农水炮', tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +3 金（最多 +6）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 3, max: 6 }] },
+    60:  { id: 'ripple',   name: '涟漪',     tag: 'board',       text: '相邻每有 1 只水属性宝可梦 +2 金（最多 +4）。', effects: [{ kind: 'nearbyTypeFlat', type: 'water', value: 2, max: 4 }] },
+    54:  { id: 'daze',     name: '发呆',     tag: 'tradeoff',    text: '自身产出归零，左右相邻格各 +2 金（水系特例）。', effects: [{ kind: 'selfZero' }, { kind: 'neighborFlat', value: 2, scope: 'leftRight' }] },
+    // 电·孤高：周围没有可克制的目标才爆发
+    25:  { id: 'static',   name: '静电',     tag: 'burst',       text: '没有被任何邻居克制时 +2 金。', effects: [{ kind: 'noCounterFlat', value: 2 }] },
+    26:  { id: 'staticPlus', name: '静电·强化', tag: 'burst',     text: '没有被任何邻居克制时 +4 金。', effects: [{ kind: 'noCounterFlat', value: 4 }] },
     125: { id: 'volt',     name: '电击',     tag: 'burst',       text: '没有被任何邻居克制时 +3 金。', effects: [{ kind: 'noCounterFlat', value: 3 }] },
-    50:  { id: 'dig',       name: '打洞',     tag: 'position',    text: '在角落 +3 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 3, edge: 1, inner: 0 }] },
-    51:  { id: 'tridig',    name: '三重洞',   tag: 'position',    text: '在角落 +4 金，在边缘 +2 金，内部 +1 金。', effects: [{ kind: 'positionFlat', corner: 4, edge: 2, inner: 1 }] },
-    95:  { id: 'rockwall',  name: '岩壁',     tag: 'control',     text: '邻域每有 1 只宝可梦 +1 金（最多 +4）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 4 }] },
-    27:  { id: 'burrow',    name: '掘地',     tag: 'position',    text: '在角落 +3 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 3, edge: 1, inner: 0 }] },
-    86:  { id: 'frost',     name: '冰息',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +1 金。', effects: [{ kind: 'suppress', value: 1 }] },
-    87:  { id: 'extreme',   name: '极寒',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +2 金。', effects: [{ kind: 'suppress', value: 2 }] },
-    131: { id: 'tide',     name: '乘浪',     tag: 'environment', text: '场上冰属性达到 3 只时 +3 金。', effects: [{ kind: 'typeCountFlat', type: 'ice', n: 3, value: 3 }] },
+    81:  { id: 'magnet',   name: '磁力',     tag: 'burst',       text: '自身 +1 金；没有被任何邻居克制时额外 +2 金。', effects: [{ kind: 'flat', value: 1 }, { kind: 'noCounterFlat', value: 2 }] },
+    // 地面·掘地：只看自己站在哪
+    27:  { id: 'burrow',   name: '掘地',     tag: 'position',    text: '在角落 +3 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 3, edge: 1, inner: 0 }] },
+    50:  { id: 'dig',      name: '打洞',     tag: 'position',    text: '在角落 +2 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 2, edge: 1, inner: 0 }] },
+    51:  { id: 'tridig',   name: '三重洞',   tag: 'position',    text: '在角落 +4 金，在边缘 +2 金，内部 +1 金。', effects: [{ kind: 'positionFlat', corner: 4, edge: 2, inner: 1 }] },
+    95:  { id: 'vein',     name: '地脉',     tag: 'position',    text: '位于底行时 +3 金，其他位置不生效。', effects: [{ kind: 'positionFlat', bottomRow: 3 }] },
+    // 冰·冻结：压制被自己克制的邻居
+    86:  { id: 'frost',    name: '冰息',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +1 金。', effects: [{ kind: 'suppress', value: 1 }] },
+    87:  { id: 'extreme',  name: '极寒',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +2 金。', effects: [{ kind: 'suppress', value: 2 }] },
+    131: { id: 'icebind',  name: '冰封',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +2 金。', effects: [{ kind: 'suppress', value: 2 }] },
     144: { id: 'blizzard', name: '暴风雪',   tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +3 金。', effects: [{ kind: 'suppress', value: 3 }] },
-    66:  { id: 'strike',    name: '拳击',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +1 金。', effects: [{ kind: 'suppress', value: 1 }] },
-    67:  { id: 'power',     name: '刚力',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +2 金。', effects: [{ kind: 'suppress', value: 2 }] },
-    68:  { id: 'titan',     name: '怪力',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +3 金。', effects: [{ kind: 'suppress', value: 3 }] },
-    106: { id: 'kick',     name: '飞踢',     tag: 'burst',       text: '每克制 1 个邻居额外 +2 金（最多 +4）。', effects: [{ kind: 'counterFlat', value: 2, max: 4 }] },
-    16:  { id: 'gust',      name: '起风',     tag: 'position',    text: '在角落 +3 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 3, edge: 1, inner: 0 }] },
-    17:  { id: 'wing',      name: '振翅',     tag: 'position',    text: '在角落 +4 金，在边缘 +2 金，内部 +1 金。', effects: [{ kind: 'positionFlat', corner: 4, edge: 2, inner: 1 }] },
-    18:  { id: 'soar',      name: '翱翔',     tag: 'position',    text: '在角落 +5 金，在边缘 +3 金，内部 +2 金。', effects: [{ kind: 'positionFlat', corner: 5, edge: 3, inner: 2 }] },
-    21:  { id: 'peck',      name: '啄击',     tag: 'board',       text: '相邻每有 1 只宝可梦 +1 金（最多 +2）。', effects: [{ kind: 'nearbyCountFlat', value: 1, max: 2 }] },
-    13:  { id: 'sting',     name: '毒针',     tag: 'environment', text: '场上毒属性达到 3 只时 +3 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 3 }] },
-    14:  { id: 'cocoon',    name: '毒茧',     tag: 'environment', text: '场上毒属性达到 3 只时 +5 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 5 }] },
-    15:  { id: 'needle',    name: '双针',     tag: 'environment', text: '场上毒属性达到 3 只时 +7 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 7 }] },
-    109: { id: 'gas',      name: '瓦斯',     tag: 'aura',        text: '相邻的毒属性宝可梦各 +1 金（最多 +2）。', effects: [{ kind: 'neighborFlat', value: 1, targetType: 'poison', max: 2 }] },
-    74:  { id: 'stone',     name: '落石',     tag: 'aura',        text: '相邻的岩石属性宝可梦各 +1 金（最多 +2）。', effects: [{ kind: 'neighborFlat', value: 1, targetType: 'rock', max: 2 }] },
-    75:  { id: 'boulder',   name: '岩崩',     tag: 'aura',        text: '相邻的岩石属性宝可梦各 +2 金（最多 +4）。', effects: [{ kind: 'neighborFlat', value: 2, targetType: 'rock', max: 4 }] },
-    76:  { id: 'quake',     name: '地动',     tag: 'aura',        text: '相邻的岩石属性宝可梦各 +3 金（最多 +6）。', effects: [{ kind: 'neighborFlat', value: 3, targetType: 'rock', max: 6 }] },
-    140: { id: 'shell',    name: '甲壳',     tag: 'position',    text: '在角落 +3 金，在边缘 +1 金，内部不生效。', effects: [{ kind: 'positionFlat', corner: 3, edge: 1, inner: 0 }] },
-    10:  { id: 'swarm',     name: '群聚',     tag: 'aura',        text: '相邻的虫属性宝可梦各 +1 金（最多 +2）。', effects: [{ kind: 'neighborFlat', value: 1, targetType: 'bug', max: 2 }] },
-    11:  { id: 'pupa',      name: '虫蛹',     tag: 'aura',        text: '相邻的虫属性宝可梦各 +2 金（最多 +4）。', effects: [{ kind: 'neighborFlat', value: 2, targetType: 'bug', max: 4 }] },
-    12:  { id: 'wingbug',   name: '蝶舞',     tag: 'aura',        text: '相邻的虫属性宝可梦各 +3 金（最多 +6）。', effects: [{ kind: 'neighborFlat', value: 3, targetType: 'bug', max: 6 }] },
-    127: { id: 'horn',     name: '角击',     tag: 'burst',       text: '每克制 1 个邻居额外 +2 金（最多 +6）。', effects: [{ kind: 'counterFlat', value: 2, max: 6 }] },
-    63:  { id: 'psi',       name: '念力',     tag: 'burst',       text: '没有被任何邻居克制时 +2 金。', effects: [{ kind: 'noCounterFlat', value: 2 }] },
-    64:  { id: 'psycho',    name: '精神强念', tag: 'burst',       text: '没有被任何邻居克制时 +4 金。', effects: [{ kind: 'noCounterFlat', value: 4 }] },
-    65:  { id: 'mind',      name: '心之力',   tag: 'burst',       text: '没有被任何邻居克制时 +6 金。', effects: [{ kind: 'noCounterFlat', value: 6 }] },
-    96:  { id: 'hypno',     name: '催眠',     tag: 'control',     text: '被自己克制的邻居本转不产出，自身 +2 金。', effects: [{ kind: 'suppress', value: 2 }] }
+    // 格斗·反击：被克制得越多反而越强
+    66:  { id: 'strike',   name: '拳击',     tag: 'burst',       text: '每被 1 个邻居克制额外 +1 金（最多 +4）。', effects: [{ kind: 'selfCounterFlat', value: 1, max: 4 }] },
+    67:  { id: 'power',    name: '刚力',     tag: 'burst',       text: '每被 1 个邻居克制额外 +2 金（最多 +8）。', effects: [{ kind: 'selfCounterFlat', value: 2, max: 8 }] },
+    68:  { id: 'titan',    name: '怪力',     tag: 'burst',       text: '每被 1 个邻居克制额外 +3 金（最多 +12）。', effects: [{ kind: 'selfCounterFlat', value: 3, max: 12 }] },
+    106: { id: 'kick',     name: '飞踢',     tag: 'burst',       text: '每被 1 个邻居克制额外 +2 金（最多 +6）。', effects: [{ kind: 'selfCounterFlat', value: 2, max: 6 }] },
+    // 飞行·空袭：全场被自己克制的都算，不看相邻
+    16:  { id: 'gust',     name: '起风',     tag: 'burst',       text: '全场每有 1 只被自己克制的宝可梦额外 +1 金（最多 +3）。', effects: [{ kind: 'preyFlat', value: 1, max: 3 }] },
+    17:  { id: 'wing',     name: '振翅',     tag: 'burst',       text: '全场每有 1 只被自己克制的宝可梦额外 +2 金（最多 +6）。', effects: [{ kind: 'preyFlat', value: 2, max: 6 }] },
+    18:  { id: 'soar',     name: '翱翔',     tag: 'burst',       text: '全场每有 1 只被自己克制的宝可梦额外 +3 金（最多 +9）。', effects: [{ kind: 'preyFlat', value: 3, max: 9 }] },
+    21:  { id: 'peck',     name: '啄击',     tag: 'burst',       text: '全场每有 1 只被自己克制的宝可梦额外 +1 金（最多 +4）。', effects: [{ kind: 'preyFlat', value: 1, max: 4 }] },
+    // 毒·累积：场上毒属性够多才生效
+    13:  { id: 'sting',    name: '毒针',     tag: 'environment', text: '场上毒属性达到 3 只时 +3 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 3 }] },
+    14:  { id: 'cocoon',   name: '毒茧',     tag: 'environment', text: '场上毒属性达到 3 只时 +5 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 5 }] },
+    15:  { id: 'needle',   name: '双针',     tag: 'environment', text: '场上毒属性达到 3 只时 +7 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 3, value: 7 }] },
+    109: { id: 'gas',      name: '瓦斯',     tag: 'environment', text: '场上毒属性达到 2 只时 +4 金。', effects: [{ kind: 'typeCountFlat', type: 'poison', n: 2, value: 4 }] },
+    // 岩石·岩壁：给相邻每只加钱，自己不加
+    74:  { id: 'stone',    name: '落石',     tag: 'aura',        text: '相邻每有 1 只宝可梦 +1 金（加给它们，自身不加）。', effects: [{ kind: 'auraFlat', value: 1 }] },
+    75:  { id: 'boulder',  name: '岩崩',     tag: 'aura',        text: '相邻每有 1 只宝可梦 +2 金（加给它们，自身不加）。', effects: [{ kind: 'auraFlat', value: 2 }] },
+    76:  { id: 'quake',    name: '地动',     tag: 'aura',        text: '相邻每有 1 只宝可梦 +3 金（加给它们，自身不加）。', effects: [{ kind: 'auraFlat', value: 3 }] },
+    140: { id: 'shell',    name: '甲壳',     tag: 'aura',        text: '相邻每有 1 只宝可梦 +2 金（加给它们，自身不加）。', effects: [{ kind: 'auraFlat', value: 2 }] },
+    // 虫·拥挤：相邻挤满才一次性爆发
+    10:  { id: 'swarm',    name: '群聚',     tag: 'board',       text: '相邻达到 2 只宝可梦时 +3 金。', effects: [{ kind: 'crowdFlat', n: 2, value: 3 }] },
+    11:  { id: 'pupa',     name: '虫蛹',     tag: 'board',       text: '相邻达到 3 只宝可梦时 +6 金。', effects: [{ kind: 'crowdFlat', n: 3, value: 6 }] },
+    12:  { id: 'wingbug',  name: '蝶舞',     tag: 'board',       text: '相邻达到 4 只宝可梦时 +9 金。', effects: [{ kind: 'crowdFlat', n: 4, value: 9 }] },
+    127: { id: 'horn',     name: '角击',     tag: 'board',       text: '相邻达到 2 只宝可梦时 +5 金。', effects: [{ kind: 'crowdFlat', n: 2, value: 5 }] },
+    // 超能力·感应：相邻属性越杂越强
+    63:  { id: 'psi',      name: '念力',     tag: 'board',       text: '相邻每有 1 种不同属性额外 +1 金（最多 +3）。', effects: [{ kind: 'nearbyDiversityFlat', value: 1, max: 3 }] },
+    64:  { id: 'psycho',   name: '精神强念', tag: 'board',       text: '相邻每有 1 种不同属性额外 +2 金（最多 +6）。', effects: [{ kind: 'nearbyDiversityFlat', value: 2, max: 6 }] },
+    65:  { id: 'mind',     name: '心之力',   tag: 'board',       text: '相邻每有 1 种不同属性额外 +3 金（最多 +9）。', effects: [{ kind: 'nearbyDiversityFlat', value: 3, max: 9 }] },
+    96:  { id: 'hypno',    name: '催眠',     tag: 'board',       text: '相邻每有 1 种不同属性额外 +2 金（最多 +4）。', effects: [{ kind: 'nearbyDiversityFlat', value: 2, max: 4 }] }
   };
   Object.keys(ABILITIES).forEach(function (id) { if (POKEMON[id]) POKEMON[id].ability = ABILITIES[id]; });
 
   // 档位划定：仅用于说明「为什么这只属于这一档」与测试校验，运行时不参与任何计算。
   // 潜力分 = S + B + E
   //   S = 各 effect 的物理天花板之和（有 max 取 max，无 max 按 8 邻域估，负面记 0）
+  //       其中 suppress 按 ×3 折算（压制让对手整格产出归零，价值高于自身 +1）
+  //       auraFlat 按 ×4 折算（平均 4 个邻居受益，自身不加）
   //   B = base（1 / 3 / 5）
   //   E = (stage - 1) * 2（二阶 +2、三阶 +4，保证进化链档位不倒挂）
-  // 固定绝对阈值：≤4 分普通 / 5~10 分非凡 / ≥11 分稀有。
+  // 固定绝对阈值：≤5 分普通 / 6~11 分非凡 / ≥13 分稀有。
   // 阈值是绝对值，不随卡池规模或数值膨胀重算；新增宝可梦按同一阈值定档，已有档位永不漂移。
-  // 结果已固化为 POKEMON 里每只的 rarity 字段：common 24 / uncommon 16 / rare 10。
+  // 结果已固化为 POKEMON 里每只的 rarity 字段：common 24 / uncommon 15 / rare 11。
   function effectCap(e) {
     switch (e.kind) {
-      case 'nearbyCountFlat': case 'nearbyTypeFlat': case 'counterFlat': return e.max || 0;
+      case 'nearbyCountFlat': case 'nearbyTypeFlat': case 'counterFlat':
+      case 'selfCounterFlat': case 'preyFlat': case 'nearbyDiversityFlat':
+        return e.max || 0;
       case 'positionFlat': return Math.max(e.corner || 0, e.edge || 0, e.inner || 0, e.bottomRow || 0);
       case 'neighborFlat': return e.max != null ? e.max : (e.scope === 'leftRight' ? 2 : 8) * (e.value || 0);
-      case 'flat': case 'noCounterFlat': case 'suppress': case 'typeCountFlat': return e.value || 0;
+      case 'flat': case 'noCounterFlat': case 'typeCountFlat': case 'crowdFlat': return e.value || 0;
+      case 'suppress': return 3 * (e.value || 0);
+      case 'auraFlat': return 4 * (e.value || 0);
       case 'counterTargetFlat': return 8 * (e.value || 0);
       case 'selfZero': return 0;
       default: return 0;
@@ -165,7 +185,7 @@
     return { S: S, B: B, E: E, total: S + B + E };
   }
   function rarityTierOf(score) {
-    return score <= 4 ? 'common' : (score <= 10 ? 'uncommon' : 'rare');
+    return score <= 5 ? 'common' : (score <= 11 ? 'uncommon' : 'rare');
   }
 
   // 租金曲线：7 轮 × 固定 5 转。当前为「临时测试难度」——按用户要求大幅调低，
@@ -206,6 +226,7 @@
     { title: '属性克制奖励', body: '每有 1 个被自己克制的邻居（按下方 12 属性克制表），该格就独立再结算一次「基础值 ×2」，多次相加。例：基础 1 的宝可梦有 3 个被克邻居，产出 1 + 1×2×3 = 7 金。行优先结算（第一行左到右，逐行到第四行）。' },
     { title: '进化', body: '同一只宝可梦累计上屏达到 4 次后，格子右下角出现进化标识；点击标识确认后进化为下一形态，最多可进化三段。进化只提升基础产出（1 → 3 → 5）与能力数值，能力类型保持不变；进化后该只重新累计，可继续进化。不确认则保持当前形态，标识持续保留。「幸运蛋」每件让阈值 -1，最低 2。' },
     { title: '稀有度', body: '三选一先抽稀有度档位再抽具体项，档位概率显示在弹窗顶部：普通 68.5% / 非凡 30% / 稀有 1.5%。稀有度是每只宝可梦固定的固有属性，按潜力高低直接定档（越强、越进阶越稀有），不会随卡池变化。第 1 次交租前只出普通，交租 1 次后解锁非凡，2 次后解锁稀有；交租后首次三选一强制非凡以上。' },
+    { title: '属性特长', body: '每个属性有一套固定能力方向，看属性就知道怎么摆：火=克制的邻居越多越猛；水=相邻同类越多越强；草=身边有人就长；电=周围没有被克制时才爆发；地面=只看自己站在角/边/内；冰=压制被自己克制的邻居不产出；格斗=被克制得越多反而越强；飞行=全场被自己克制的都算、不看相邻；毒=场上毒属性够多才生效；岩石=给相邻的宝可梦加钱、自己不加；虫=相邻挤满才爆发；超能力=相邻属性越杂越强。' },
     { title: '道具与消耗品', body: '永久物品当局生效、不可关闭，同类效果可叠加；消耗品为精灵球（刷新三选一）与精灵中心券（从卡池移除 1 个符号，吃券的 × 按钮在卡池 chip 上）。每次交租后发放 2 券 + 1 球，并给一次道具 3 选 1。' },
     { title: '图鉴', body: '50 只宝可梦全部出自初代 151，首次进入卡池或进化出新形态即点亮并跨局保留。图鉴展示官方图鉴说明与基础信息（属性、基础收益、进化条件、稀有度）；点击转盘或卡池里的宝可梦可直接跳到对应图鉴条目。' }
   ];
@@ -225,7 +246,7 @@
     rentCount: RENT.length,
     rarityBoost: 1.2,     // 坂木的契约 / 神奇糖果每层的稀有度倍率
     saveVersion: 7,       // v7：361 雪童子退役 → 131 拉普拉斯（纯加法迁移）
-    cacheVersion: 18
+    cacheVersion: 19
   };
 
   // 演出时序（毫秒）：集中放置，后续接调速 UI 时只需覆盖这里

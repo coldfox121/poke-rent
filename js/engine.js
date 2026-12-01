@@ -277,6 +277,14 @@
               auraFrom[cnb[c]].push({ from: s, id: sid, name: smon.ability.name, value: eff.value });
             }
           }
+        } else if (eff.kind === 'auraFlat') {
+          // 岩石·岩壁：给相邻每一只宝可梦都加，自己不加
+          var anb = neighbors(s);
+          for (var af = 0; af < anb.length; af++) {
+            if (!POKEMON[grid[anb[af]]]) continue;
+            aura[anb[af]] += eff.value;
+            auraFrom[anb[af]].push({ from: s, id: sid, name: smon.ability.name, value: eff.value });
+          }
         }
       }
     }
@@ -290,6 +298,7 @@
     var effects = (mon.ability && mon.ability.effects) || [];
     var nb = neighbors(idx), name = mon.ability ? mon.ability.name : '能力';
     var r = Math.floor(idx / CONFIG.cols);
+    var myType = TYPES[mon.type];
     for (var i = 0; i < effects.length; i++) {
       var eff = effects[i], v = 0, note = '';
       if (eff.kind === 'flat') {
@@ -343,6 +352,48 @@
           + '宝可梦各 +' + eff.value + (eff.max != null ? '（合计上限 +' + eff.max + '）' : '') + '，自身不加';
       } else if (eff.kind === 'counterTargetFlat') {
         note = '给被自己克制的邻居各 +' + eff.value + '，自身不加';
+      } else if (eff.kind === 'selfCounterFlat') {
+        // 格斗·反击：被几个邻居克制，就按这个数量加钱
+        var sc = 0;
+        for (var f = 0; f < nb.length; f++) {
+          var fm = POKEMON[grid[nb[f]]];
+          if (fm && TYPES[fm.type].beats.indexOf(mon.type) >= 0) sc++;
+        }
+        v = Math.min(eff.value * sc, eff.max != null ? eff.max : Infinity);
+        note = '被 ' + sc + ' 个邻居克制 × ' + eff.value
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
+      } else if (eff.kind === 'preyFlat') {
+        // 飞行·空袭：全场被自己克制的宝可梦都算，不限相邻
+        var pc = 0;
+        for (var g2 = 0; g2 < grid.length; g2++) {
+          if (g2 === idx) continue;
+          var pm = POKEMON[grid[g2]];
+          if (pm && myType.beats.indexOf(pm.type) >= 0) pc++;
+        }
+        v = Math.min(eff.value * pc, eff.max != null ? eff.max : Infinity);
+        note = '全场 ' + pc + ' 只被克制的宝可梦（不限相邻）× ' + eff.value
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
+      } else if (eff.kind === 'crowdFlat') {
+        // 虫·拥挤：相邻数量达到阈值才一次性爆发，不随数量线性涨
+        var cc = 0;
+        for (var h = 0; h < nb.length; h++) if (POKEMON[grid[nb[h]]]) cc++;
+        v = cc >= eff.n ? eff.value : 0;
+        note = '相邻 ' + cc + ' 只（需 ' + eff.n + ' 只）→ ' + (v ? '+' + v : '不生效');
+      } else if (eff.kind === 'nearbyDiversityFlat') {
+        // 超能力·感应：相邻出现几种不同属性
+        var kinds = {}, dc = 0;
+        for (var j = 0; j < nb.length; j++) {
+          var jm = POKEMON[grid[nb[j]]];
+          if (jm && !kinds[jm.type]) { kinds[jm.type] = 1; dc++; }
+        }
+        v = Math.min(eff.value * dc, eff.max != null ? eff.max : Infinity);
+        note = '相邻 ' + dc + ' 种属性 × ' + eff.value
+          + (eff.max != null ? '（上限 +' + eff.max + '）' : '') + ' = +' + v;
+      } else if (eff.kind === 'auraFlat') {
+        // 岩石·岩壁：增益给邻居，自己这格不加
+        var ac = 0;
+        for (var aa = 0; aa < nb.length; aa++) if (POKEMON[grid[nb[aa]]]) ac++;
+        note = '给相邻 ' + ac + ' 只各 +' + eff.value + '（合计 +' + (ac * eff.value) + '），自身不加';
       }
       out.items.push({ kind: eff.kind, value: v, note: note });
       if (v > 0) { out.gain += v; out.labels.push(name); }
@@ -405,6 +456,10 @@
       parts.aura = ctx.aura[idx];
       parts.auraFrom = (ctx.auraFrom && ctx.auraFrom[idx]) || [];
       links.push({ kind: 'ability', target: idx, label: '光环' });
+      // 通用联动：光环提供者跟着被加成格一起跳，表现「这份收益是谁给的」
+      for (var au = 0; au < parts.auraFrom.length; au++) {
+        links.push({ kind: 'ability', target: parts.auraFrom[au].from, label: '光环' });
+      }
     }
     return { gain: gain, count: count, types: types, links: links, parts: parts };
   }

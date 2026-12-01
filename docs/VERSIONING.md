@@ -4,10 +4,10 @@
 
 所有静态资源引用必须带 `?v=N`，且 `index.html` 与 JS 内部动态拼接的版本号必须一致：
 
-- `index.html` 中 `style.css?v=18`、`js/data.js?v=18`、`js/dex-data.js?v=18`、`js/engine.js?v=18`、`js/ui.js?v=18`、`assets/items/poke-ball.png?v=18`
-- `ability-design.html` 中 `js/data.js?v=18`（在线能力设计页从数据层动态生成 50 只清单，也要跟同一版本号）
+- `index.html` 中 `style.css?v=19`、`js/data.js?v=19`、`js/dex-data.js?v=19`、`js/engine.js?v=19`、`js/ui.js?v=19`、`assets/items/poke-ball.png?v=19`
+- `ability-design.html` 中 `js/data.js?v=19`（在线能力设计页从数据层动态生成 50 只清单，也要跟同一版本号）
 - `js/ui.js` 中 `CACHE_V = D.CONFIG.cacheVersion`，与上面保持同步（精灵图、道具图均由 `v()` 动态拼接，无需手写版本号）
-- `js/data.js` 中 `CONFIG.cacheVersion = 18`
+- `js/data.js` 中 `CONFIG.cacheVersion = 19`
 - `tools/live-check.mjs` 顶部 `const V` 必须与上面保持一致（线上验收靠它拼接资源 URL，落后会造成误报）
 - 新增静态文件（`js/dex-data.js`）也必须带同一个 `?v=N`，并加入 `tools/live-check.mjs` 校验
 
@@ -16,6 +16,8 @@
 **v1.9.1（`?v=17`）**：稀有度静态化，改动了 `js/data.js`、`index.html`、`ability-design.html`、`tools/live-check.mjs` 与三份文档，故 16→17；`SAVE_VERSION` 保持 7（rarity 不写入存档，零迁移）。
 
 **v1.9.2（`?v=18`）**：调试窗口新增拖动移动 / 交换 / 拖回宝可梦池删除单格与结算算式明细，改动了 `js/engine.js`、`js/ui.js`、`style.css`、`index.html`、`tools/live-check.mjs` 与测试文档，故 17→18；`SAVE_VERSION` 保持 7（纯 UI 改动 + 只读分解字段，零迁移）。
+
+**v1.10.0（`?v=19`）**：特殊能力按 12 属性方向系统性重做（一个属性一个独占机制，跨属性零重复），引擎新增 `selfCounterFlat` / `preyFlat` / `crowdFlat` / `nearbyDiversityFlat` 四个效果，岩石改用 `auraFlat`，改动了 `js/data.js`、`js/engine.js`、`index.html`、`ability-design.html`、`tools/live-check.mjs`、`tools/simulate.mjs`、`tools/e2e.mjs` 与三份文档，故 18→19；`SAVE_VERSION` 保持 7（能力定义与 rarity 都不入存档，纯数据替换，零迁移）。
 
 ## 存档版本 `SAVE_VERSION`
 

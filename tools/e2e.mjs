@@ -39,17 +39,19 @@ const browser = await puppeteer.launch({
   headless: 'new',
   args: ['--no-sandbox', '--disable-gpu']
 });
-const page = await browser.newPage();
-await page.setViewport({ width: 1280, height: 900 });
-
 const errors = [];
-page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+function attachPage(p) {
+  p.on('pageerror', e => errors.push(String(e)));
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+}
+let page = await browser.newPage();
+await page.setViewport({ width: 1280, height: 900 });
+attachPage(page);
 
 await page.goto(URL, { waitUntil: 'networkidle0' });
 
-// file:// 下 page.goto/reload 偶发 30s 导航超时，改用 location.reload() + 长轮询；
-// 一次不成功再补一次 goto 兜底后重新轮询，避免偶发 reload timeout 造成假失败
+// file:// 下 page.goto/reload 偶发长时间卡在 loading（导航超时 / context 未就绪）；
+// 依次尝试 location.reload() → goto → 关掉旧页面重开，避免环境卡顿被误判成功能失败
 async function softReload(readyFn) {
   // 默认判定「init 已跑完」；注入存档的场景会传自定义探针，避免命中重载前的旧页面
   const check = readyFn || (() => {
@@ -57,10 +59,18 @@ async function softReload(readyFn) {
     return !!document.getElementById('hud-progress') && !!d && /\/\d+/.test(d.textContent);
   });
   let lastErr = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       if (attempt === 0) await page.evaluate(() => { location.reload(); });
-      else await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      else if (attempt === 1) await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      else {
+        // 彻底重开页面：文件协议下反复 reload 后 Chrome 偶尔停在 loading 不再恢复
+        try { await page.close(); } catch (e) {}
+        page = await browser.newPage();
+        await page.setViewport({ width: 1280, height: 900 });
+        attachPage(page);
+        await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      }
     } catch (e) { lastErr = String(e).slice(0, 120); }
     for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 300));
@@ -494,7 +504,15 @@ check(await page.evaluate(() => localStorage.getItem('poke-rent-save') !== null)
 await page.evaluate(() => { window.prompt = () => '清除'; });
 await page.click('#btn-clear-save');
 await new Promise(r => setTimeout(r, 1200)); // 等待 location.reload() 完成
-await page.waitForFunction(() => /3\/50/.test(document.getElementById('dex-count').textContent), { timeout: 15000 });
+const dexReady = () => /3\/50/.test(document.getElementById('dex-count').textContent);
+try {
+  await page.waitForFunction(dexReady, { timeout: 8000 });
+} catch (e) {
+  // file:// 下 location.reload() 偶发长时间停在 loading（同 softReload 的已知环境问题），
+  // 补一次 goto 兜底后重新轮询，避免把环境卡顿误判成清档失败
+  await page.goto(URL, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(dexReady, { timeout: 15000 });
+}
 check(await page.evaluate(() => localStorage.getItem('poke-rent-save') === null), '二次确认后本局存档已清空');
 check(await page.evaluate(() => localStorage.getItem('poke-rent-tutorial') === null), '新手引导标记已清空');
 check(await page.$eval('#tutorial-layer', el => el.style.display) === 'block', '清档后刷新重新先走新手引导');

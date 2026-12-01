@@ -7,7 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 
 const BASE = process.argv[2] || 'https://poke-rent.pages.dev';
-const V = '18';
+const V = '19';
 const IDS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,25,26,27,37,43,
   50,51,54,58,60,63,64,65,66,67,68,74,75,76,81,86,87,95,96,106,109,125,127,131,140,144];
 
@@ -66,7 +66,7 @@ check(css.text.includes('.dex-grid') && css.text.includes('max-height:88vh'), '�
 const js = await get('/js/data.js?v=' + V);
 check(js.ok, 'data.js 可访问');
 check(js.text.includes('saveVersion: 7'), '存档版本 saveVersion=7（361→131 纯加法迁移）');
-check(js.text.includes('cacheVersion: 18'), '缓存版本 cacheVersion=18');
+check(js.text.includes('cacheVersion: 19'), '缓存版本 cacheVersion=19');
 check(js.text.includes('全部出自初代 151') || js.text.includes('初代 151'), '数据层标注初代 151 来源');
 ['fighting:', 'flying:', 'poison:', 'rock:', 'bug:', 'psychic:'].forEach(k =>
   check(js.text.includes(k), '12 属性含 ' + k.replace(':', '')));
@@ -75,11 +75,15 @@ check(/ice:\s*\{[^}]*beats:\s*\['grass',\s*'flying'\]/.test(js.text), '冰克草
 check(js.text.includes('function rarityTierOf') && js.text.includes('function rarityScoreOf')
   && !js.text.includes('function computeRarity') && !js.text.includes('computeRarity(POKEMON)'),
   '稀有度改为写死常量、不再实时计算（computeRarity 已移除）');
-check(js.text.includes('固定绝对阈值') && js.text.includes('≤4 分普通'), '稀有度按固定绝对阈值定档');
+check(js.text.includes('固定绝对阈值') && js.text.includes('≤5 分普通'), '稀有度按固定绝对阈值定档（≤5 / 6~11 / ≥13）');
 check(js.text.includes('stage: 3') && js.text.includes('evolveTo: 3'), '三段进化链已部署');
 check(js.text.includes("name: '拉普拉斯'") && js.text.includes('id: 131'), '131 拉普拉斯已替换退役宝可梦');
 check(!/^\s*361:\s*\{/m.test(js.text) && !/name: '雪童子'/.test(js.text), '数据层不再定义 361 号宝可梦');
 check(js.text.includes('50 只 = 12 属性'), '数据层标注 50 只 / 12 属性');
+check(js.text.includes('一个属性对应一个独占机制'), '数据层声明「一个属性一个独占机制」');
+check(['selfCounterFlat', 'preyFlat', 'crowdFlat', 'nearbyDiversityFlat', 'auraFlat']
+  .every(k => js.text.includes("kind: '" + k + "'")), '12 属性方向的新机制全部已部署');
+check(js.text.includes("title: '属性特长'"), '规则页新增「属性特长」说明');
 check(js.text.includes('稀有度是每只宝可梦固定的固有属性'), '规则页稀有度文案改为固定档位');
 check(js.text.includes('最多可进化三段'), '规则页说明三段进化');
 
@@ -99,6 +103,8 @@ check(eng.text.includes('function rarityWeights') && eng.text.includes('function
 check(eng.text.includes('auraFrom') && eng.text.includes('suppressBy'), '单格结算记录光环/压制来源（调试明细用）');
 check(eng.text.includes('out.items.push') && eng.text.includes('note ='), '特殊能力逐条产出推导说明');
 check(eng.text.includes('parts: parts'), 'cellDetail 返回完整算式分解（纯加法字段）');
+check(['selfCounterFlat', 'preyFlat', 'crowdFlat', 'nearbyDiversityFlat', 'auraFlat']
+  .every(k => eng.text.includes("eff.kind === '" + k + "'")), '引擎已实现 5 个新能力分支（含 auraFlat 光环）');
 
 const ui = await get('/js/ui.js?v=' + V);
 check(ui.ok, 'ui.js 可访问');
