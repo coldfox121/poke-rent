@@ -18,8 +18,8 @@
     psychic:  { name: '超能力', color: '#E0608A', beats: ['fighting', 'poison'] }
   };
 
-  // 稀有度：只影响三选一抽取概率与界面标识。具体档位不再手写，
-  // 由文件末尾的 computeRarity() 按「无上限综合分 + 相对分位」实时计算后赋值
+  // 稀有度：只影响三选一抽取概率与界面标识。档位是每只宝可梦的固有属性，
+  // 直接写死在 POKEMON 定义里（依据见下方「档位划定」注释），运行时不做任何计算
   var RARITY = {
     // 原作 1.0x 为 68/30/1.5/0.5（非常稀有）；本作无非常稀有档，0.5 并入普通 → 68.5
     common:   { key: 'common',   name: '普通', color: '#9aa4b1', weight: 68.5 },
@@ -31,56 +31,56 @@
   // stage: 1 一阶 / 2 二阶 / 3 三阶；base 随阶段 1 → 3 → 5 递增
   // evolveTo 链式指向下一形态，三阶为 null（引擎 evolve() 天然支持多段）
   var POKEMON = {
-    1:   { id: 1,   name: '妙蛙种子', type: 'grass',    base: 1, stage: 1, evolveTo: 2 },
-    2:   { id: 2,   name: '妙蛙草',   type: 'grass',    base: 3, stage: 2, evolveTo: 3 },
-    3:   { id: 3,   name: '妙蛙花',   type: 'grass',    base: 5, stage: 3, evolveTo: null },
-    43:  { id: 43,  name: '走路草',   type: 'grass',    base: 1, stage: 1, evolveTo: null },
-    4:   { id: 4,   name: '小火龙',   type: 'fire',     base: 1, stage: 1, evolveTo: 5 },
-    5:   { id: 5,   name: '火恐龙',   type: 'fire',     base: 3, stage: 2, evolveTo: 6 },
-    6:   { id: 6,   name: '喷火龙',   type: 'fire',     base: 5, stage: 3, evolveTo: null },
-    37:  { id: 37,  name: '六尾',     type: 'fire',     base: 1, stage: 1, evolveTo: null },
-    58:  { id: 58,  name: '卡蒂狗',   type: 'fire',     base: 1, stage: 1, evolveTo: null },
-    7:   { id: 7,   name: '杰尼龟',   type: 'water',    base: 1, stage: 1, evolveTo: 8 },
-    8:   { id: 8,   name: '卡咪龟',   type: 'water',    base: 3, stage: 2, evolveTo: 9 },
-    9:   { id: 9,   name: '水箭龟',   type: 'water',    base: 5, stage: 3, evolveTo: null },
-    54:  { id: 54,  name: '可达鸭',   type: 'water',    base: 1, stage: 1, evolveTo: null },
-    60:  { id: 60,  name: '蚊香蝌蚪', type: 'water',    base: 1, stage: 1, evolveTo: null },
-    25:  { id: 25,  name: '皮卡丘',   type: 'electric', base: 1, stage: 1, evolveTo: 26 },
-    26:  { id: 26,  name: '雷丘',     type: 'electric', base: 3, stage: 2, evolveTo: null },
-    81:  { id: 81,  name: '小磁怪',   type: 'electric', base: 1, stage: 1, evolveTo: null },
-    125: { id: 125, name: '电击兽',   type: 'electric', base: 1, stage: 1, evolveTo: null },
-    50:  { id: 50,  name: '地鼠',     type: 'ground',   base: 1, stage: 1, evolveTo: 51 },
-    51:  { id: 51,  name: '三地鼠',   type: 'ground',   base: 3, stage: 2, evolveTo: null },
-    95:  { id: 95,  name: '大岩蛇',   type: 'ground',   base: 1, stage: 1, evolveTo: null },
-    27:  { id: 27,  name: '穿山鼠',   type: 'ground',   base: 1, stage: 1, evolveTo: null },
-    86:  { id: 86,  name: '小海狮',   type: 'ice',      base: 1, stage: 1, evolveTo: 87 },
-    87:  { id: 87,  name: '白海狮',   type: 'ice',      base: 3, stage: 2, evolveTo: null },
-    131: { id: 131, name: '拉普拉斯', type: 'ice',      base: 1, stage: 1, evolveTo: null },
-    144: { id: 144, name: '急冻鸟',   type: 'ice',      base: 1, stage: 1, evolveTo: null },
-    66:  { id: 66,  name: '腕力',     type: 'fighting', base: 1, stage: 1, evolveTo: 67 },
-    67:  { id: 67,  name: '豪力',     type: 'fighting', base: 3, stage: 2, evolveTo: 68 },
-    68:  { id: 68,  name: '怪力',     type: 'fighting', base: 5, stage: 3, evolveTo: null },
-    106: { id: 106, name: '飞腿郎',   type: 'fighting', base: 1, stage: 1, evolveTo: null },
-    16:  { id: 16,  name: '波波',     type: 'flying',   base: 1, stage: 1, evolveTo: 17 },
-    17:  { id: 17,  name: '比比鸟',   type: 'flying',   base: 3, stage: 2, evolveTo: 18 },
-    18:  { id: 18,  name: '大比鸟',   type: 'flying',   base: 5, stage: 3, evolveTo: null },
-    21:  { id: 21,  name: '烈雀',     type: 'flying',   base: 1, stage: 1, evolveTo: null },
-    13:  { id: 13,  name: '独角虫',   type: 'poison',   base: 1, stage: 1, evolveTo: 14 },
-    14:  { id: 14,  name: '铁壳蛹',   type: 'poison',   base: 3, stage: 2, evolveTo: 15 },
-    15:  { id: 15,  name: '大针蜂',   type: 'poison',   base: 5, stage: 3, evolveTo: null },
-    109: { id: 109, name: '瓦斯弹',   type: 'poison',   base: 1, stage: 1, evolveTo: null },
-    74:  { id: 74,  name: '小拳石',   type: 'rock',     base: 1, stage: 1, evolveTo: 75 },
-    75:  { id: 75,  name: '隆隆石',   type: 'rock',     base: 3, stage: 2, evolveTo: 76 },
-    76:  { id: 76,  name: '隆隆岩',   type: 'rock',     base: 5, stage: 3, evolveTo: null },
-    140: { id: 140, name: '化石盔',   type: 'rock',     base: 1, stage: 1, evolveTo: null },
-    10:  { id: 10,  name: '绿毛虫',   type: 'bug',      base: 1, stage: 1, evolveTo: 11 },
-    11:  { id: 11,  name: '铁甲蛹',   type: 'bug',      base: 3, stage: 2, evolveTo: 12 },
-    12:  { id: 12,  name: '巴大蝶',   type: 'bug',      base: 5, stage: 3, evolveTo: null },
-    127: { id: 127, name: '凯罗斯',   type: 'bug',      base: 1, stage: 1, evolveTo: null },
-    63:  { id: 63,  name: '凯西',     type: 'psychic',  base: 1, stage: 1, evolveTo: 64 },
-    64:  { id: 64,  name: '勇基拉',   type: 'psychic',  base: 3, stage: 2, evolveTo: 65 },
-    65:  { id: 65,  name: '胡地',     type: 'psychic',  base: 5, stage: 3, evolveTo: null },
-    96:  { id: 96,  name: '催眠貘',   type: 'psychic',  base: 1, stage: 1, evolveTo: null }
+    1:   { id: 1,   name: '妙蛙种子', type: 'grass',    base: 1, stage: 1, evolveTo: 2, rarity: 'common' },
+    2:   { id: 2,   name: '妙蛙草',   type: 'grass',    base: 3, stage: 2, evolveTo: 3, rarity: 'uncommon' },
+    3:   { id: 3,   name: '妙蛙花',   type: 'grass',    base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    43:  { id: 43,  name: '走路草',   type: 'grass',    base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    4:   { id: 4,   name: '小火龙',   type: 'fire',     base: 1, stage: 1, evolveTo: 5, rarity: 'common' },
+    5:   { id: 5,   name: '火恐龙',   type: 'fire',     base: 3, stage: 2, evolveTo: 6, rarity: 'rare' },
+    6:   { id: 6,   name: '喷火龙',   type: 'fire',     base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    37:  { id: 37,  name: '六尾',     type: 'fire',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    58:  { id: 58,  name: '卡蒂狗',   type: 'fire',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    7:   { id: 7,   name: '杰尼龟',   type: 'water',    base: 1, stage: 1, evolveTo: 8, rarity: 'common' },
+    8:   { id: 8,   name: '卡咪龟',   type: 'water',    base: 3, stage: 2, evolveTo: 9, rarity: 'uncommon' },
+    9:   { id: 9,   name: '水箭龟',   type: 'water',    base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    54:  { id: 54,  name: '可达鸭',   type: 'water',    base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    60:  { id: 60,  name: '蚊香蝌蚪', type: 'water',    base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    25:  { id: 25,  name: '皮卡丘',   type: 'electric', base: 1, stage: 1, evolveTo: 26, rarity: 'common' },
+    26:  { id: 26,  name: '雷丘',     type: 'electric', base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
+    81:  { id: 81,  name: '小磁怪',   type: 'electric', base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    125: { id: 125, name: '电击兽',   type: 'electric', base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    50:  { id: 50,  name: '地鼠',     type: 'ground',   base: 1, stage: 1, evolveTo: 51, rarity: 'common' },
+    51:  { id: 51,  name: '三地鼠',   type: 'ground',   base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
+    95:  { id: 95,  name: '大岩蛇',   type: 'ground',   base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    27:  { id: 27,  name: '穿山鼠',   type: 'ground',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    86:  { id: 86,  name: '小海狮',   type: 'ice',      base: 1, stage: 1, evolveTo: 87, rarity: 'common' },
+    87:  { id: 87,  name: '白海狮',   type: 'ice',      base: 3, stage: 2, evolveTo: null, rarity: 'uncommon' },
+    131: { id: 131, name: '拉普拉斯', type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    144: { id: 144, name: '急冻鸟',   type: 'ice',      base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    66:  { id: 66,  name: '腕力',     type: 'fighting', base: 1, stage: 1, evolveTo: 67, rarity: 'common' },
+    67:  { id: 67,  name: '豪力',     type: 'fighting', base: 3, stage: 2, evolveTo: 68, rarity: 'uncommon' },
+    68:  { id: 68,  name: '怪力',     type: 'fighting', base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    106: { id: 106, name: '飞腿郎',   type: 'fighting', base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    16:  { id: 16,  name: '波波',     type: 'flying',   base: 1, stage: 1, evolveTo: 17, rarity: 'common' },
+    17:  { id: 17,  name: '比比鸟',   type: 'flying',   base: 3, stage: 2, evolveTo: 18, rarity: 'uncommon' },
+    18:  { id: 18,  name: '大比鸟',   type: 'flying',   base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    21:  { id: 21,  name: '烈雀',     type: 'flying',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    13:  { id: 13,  name: '独角虫',   type: 'poison',   base: 1, stage: 1, evolveTo: 14, rarity: 'common' },
+    14:  { id: 14,  name: '铁壳蛹',   type: 'poison',   base: 3, stage: 2, evolveTo: 15, rarity: 'uncommon' },
+    15:  { id: 15,  name: '大针蜂',   type: 'poison',   base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    109: { id: 109, name: '瓦斯弹',   type: 'poison',   base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    74:  { id: 74,  name: '小拳石',   type: 'rock',     base: 1, stage: 1, evolveTo: 75, rarity: 'common' },
+    75:  { id: 75,  name: '隆隆石',   type: 'rock',     base: 3, stage: 2, evolveTo: 76, rarity: 'uncommon' },
+    76:  { id: 76,  name: '隆隆岩',   type: 'rock',     base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    140: { id: 140, name: '化石盔',   type: 'rock',     base: 1, stage: 1, evolveTo: null, rarity: 'common' },
+    10:  { id: 10,  name: '绿毛虫',   type: 'bug',      base: 1, stage: 1, evolveTo: 11, rarity: 'common' },
+    11:  { id: 11,  name: '铁甲蛹',   type: 'bug',      base: 3, stage: 2, evolveTo: 12, rarity: 'uncommon' },
+    12:  { id: 12,  name: '巴大蝶',   type: 'bug',      base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    127: { id: 127, name: '凯罗斯',   type: 'bug',      base: 1, stage: 1, evolveTo: null, rarity: 'uncommon' },
+    63:  { id: 63,  name: '凯西',     type: 'psychic',  base: 1, stage: 1, evolveTo: 64, rarity: 'common' },
+    64:  { id: 64,  name: '勇基拉',   type: 'psychic',  base: 3, stage: 2, evolveTo: 65, rarity: 'uncommon' },
+    65:  { id: 65,  name: '胡地',     type: 'psychic',  base: 5, stage: 3, evolveTo: null, rarity: 'rare' },
+    96:  { id: 96,  name: '催眠貘',   type: 'psychic',  base: 1, stage: 1, evolveTo: null, rarity: 'common' }
   };
 
   // 特殊能力：同一条进化链严格同 kind、只按阶段放大数值（玩家不用重新学机制）
@@ -139,10 +139,14 @@
   };
   Object.keys(ABILITIES).forEach(function (id) { if (POKEMON[id]) POKEMON[id].ability = ABILITIES[id]; });
 
-  // 稀有度实时计算：综合分 = 能力理想上限 S（无封顶）+ 基础收益 B + 进化加成 E
-  // S 取每个 effect 的物理天花板之和（有 max 取 max，无 max 按 8 邻域估，负面记 0），绝不做人为封顶
-  // E = (stage - 1) * 2；分档用相对分位最优切点（目标 50/30/20），同分强制同档
-  // 这样无尽模式里能力数值可以无限增长，三档比例仍恒定；新增宝可梦自动重新分层
+  // 档位划定：仅用于说明「为什么这只属于这一档」与测试校验，运行时不参与任何计算。
+  // 潜力分 = S + B + E
+  //   S = 各 effect 的物理天花板之和（有 max 取 max，无 max 按 8 邻域估，负面记 0）
+  //   B = base（1 / 3 / 5）
+  //   E = (stage - 1) * 2（二阶 +2、三阶 +4，保证进化链档位不倒挂）
+  // 固定绝对阈值：≤4 分普通 / 5~10 分非凡 / ≥11 分稀有。
+  // 阈值是绝对值，不随卡池规模或数值膨胀重算；新增宝可梦按同一阈值定档，已有档位永不漂移。
+  // 结果已固化为 POKEMON 里每只的 rarity 字段：common 24 / uncommon 16 / rare 10。
   function effectCap(e) {
     switch (e.kind) {
       case 'nearbyCountFlat': case 'nearbyTypeFlat': case 'counterFlat': return e.max || 0;
@@ -160,38 +164,9 @@
     var E = ((mon.stage || 1) - 1) * 2;
     return { S: S, B: B, E: E, total: S + B + E };
   }
-  function computeRarity(mons, target) {
-    target = target || [0.5, 0.3, 0.2];
-    var ids = Object.keys(mons), by = {}, scores = {};
-    ids.forEach(function (k) {
-      var s = rarityScoreOf(mons[k]).total;
-      scores[k] = s;
-      (by[s] = by[s] || []).push(k);
-    });
-    var keys = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
-    var n = ids.length, cut = null;
-    if (keys.length === 1) {
-      ids.forEach(function (k) { mons[k].rarity = 'common'; });
-      return mons;
-    }
-    for (var i = 0; i <= keys.length; i++) {
-      for (var j = i; j <= keys.length; j++) {
-        var c1 = 0, c2 = 0, c3 = 0;
-        keys.forEach(function (s, idx) {
-          var g = by[s].length;
-          if (idx < i) c1 += g; else if (idx < j) c2 += g; else c3 += g;
-        });
-        var err = Math.abs(c1 - n * target[0]) + Math.abs(c2 - n * target[1]) + Math.abs(c3 - n * target[2]);
-        if (!cut || err < cut.err) cut = { i: i, j: j, err: err };
-      }
-    }
-    keys.forEach(function (s, idx) {
-      var tier = idx < cut.i ? 'common' : (idx < cut.j ? 'uncommon' : 'rare');
-      by[s].forEach(function (k) { mons[k].rarity = tier; });
-    });
-    return mons;
+  function rarityTierOf(score) {
+    return score <= 4 ? 'common' : (score <= 10 ? 'uncommon' : 'rare');
   }
-  computeRarity(POKEMON);
 
   // 租金曲线：7 轮 × 固定 5 转。当前为「临时测试难度」——按用户要求大幅调低，
   // 目的是能顺利测到后段流程；后续做正式平衡时再按模拟重新扫描
@@ -230,7 +205,7 @@
     { title: '基础产出', body: '每格若周围 8 邻域（上下左右 + 四斜角，不含首尾环绕）没有自己克制的宝可梦，就产出自身基础值。' },
     { title: '属性克制奖励', body: '每有 1 个被自己克制的邻居（按下方 12 属性克制表），该格就独立再结算一次「基础值 ×2」，多次相加。例：基础 1 的宝可梦有 3 个被克邻居，产出 1 + 1×2×3 = 7 金。行优先结算（第一行左到右，逐行到第四行）。' },
     { title: '进化', body: '同一只宝可梦累计上屏达到 4 次后，格子右下角出现进化标识；点击标识确认后进化为下一形态，最多可进化三段。进化只提升基础产出（1 → 3 → 5）与能力数值，能力类型保持不变；进化后该只重新累计，可继续进化。不确认则保持当前形态，标识持续保留。「幸运蛋」每件让阈值 -1，最低 2。' },
-    { title: '稀有度', body: '三选一先抽稀有度档位再抽具体项，档位概率显示在弹窗顶部：普通 68.5% / 非凡 30% / 稀有 1.5%。稀有度按宝可梦的能力强度动态分档（越强、越进阶越稀有），能力数值不设上限。第 1 次交租前只出普通，交租 1 次后解锁非凡，2 次后解锁稀有；交租后首次三选一强制非凡以上。' },
+    { title: '稀有度', body: '三选一先抽稀有度档位再抽具体项，档位概率显示在弹窗顶部：普通 68.5% / 非凡 30% / 稀有 1.5%。稀有度是每只宝可梦固定的固有属性，按潜力高低直接定档（越强、越进阶越稀有），不会随卡池变化。第 1 次交租前只出普通，交租 1 次后解锁非凡，2 次后解锁稀有；交租后首次三选一强制非凡以上。' },
     { title: '道具与消耗品', body: '永久物品当局生效、不可关闭，同类效果可叠加；消耗品为精灵球（刷新三选一）与精灵中心券（从卡池移除 1 个符号，吃券的 × 按钮在卡池 chip 上）。每次交租后发放 2 券 + 1 球，并给一次道具 3 选 1。' },
     { title: '图鉴', body: '50 只宝可梦全部出自初代 151，首次进入卡池或进化出新形态即点亮并跨局保留。图鉴展示官方图鉴说明与基础信息（属性、基础收益、进化条件、稀有度）；点击转盘或卡池里的宝可梦可直接跳到对应图鉴条目。' }
   ];
@@ -250,7 +225,7 @@
     rentCount: RENT.length,
     rarityBoost: 1.2,     // 坂木的契约 / 神奇糖果每层的稀有度倍率
     saveVersion: 7,       // v7：361 雪童子退役 → 131 拉普拉斯（纯加法迁移）
-    cacheVersion: 16
+    cacheVersion: 17
   };
 
   // 演出时序（毫秒）：集中放置，后续接调速 UI 时只需覆盖这里
@@ -275,7 +250,7 @@
     CONFIG: CONFIG,
     ANIM: ANIM,
     rarityScoreOf: rarityScoreOf,
-    computeRarity: computeRarity,
+    rarityTierOf: rarityTierOf,
     // 起始卡池：御三家 3 只（妙蛙种子 / 小火龙 / 杰尼龟），对齐原作且不让开局过易
     STARTER_POOL: [1, 4, 7]
   };

@@ -168,54 +168,59 @@ check(E.neighbors(1).length === 5, '边中 5 邻居');
   check(r2.ok && g.pool[0] === 3 && r2.tos[0] === 3, '第二次进化 2 → 3 且返回三阶形态供图鉴点亮');
   check(g.uids[0] === 'u1' && g.pool.length === g.uids.length, '三段进化 uid 保持不变、卡池与 uid 等长');
   check(!E.canEvolve(g, 'u1'), '三阶为链尾，不再进化');
-  // 进化链档位只升不降（稀有度公式 E 项）
+  // 三段潜力分递增（固定阈值下档位不会倒挂）
   const sc = [1, 2, 3].map(i => D.rarityScoreOf(D.POKEMON[i]).total);
-  check(sc[0] < sc[1] && sc[1] < sc[2], '三段综合分递增，稀有度只升不降');
+  check(sc[0] < sc[1] && sc[1] < sc[2], '三段潜力分递增，固定阈值下档位不倒挂');
 }
 
-// ---- 稀有度公式：无上限 S + 相对分位、不规定强度上限 ----
+// ---- 稀有度：档位写死为固有属性（固定绝对阈值），抽取概率零影响 ----
 {
-  check(typeof D.rarityScoreOf === 'function' && typeof D.computeRarity === 'function', '稀有度公式随数据层导出');
-  const s6 = D.rarityScoreOf(D.POKEMON[6]);
-  check(s6.S === 9 && s6.total === 9 + 5 + 4, '喷火龙能力上限 S=9 未被封顶（允许无尽模式无限增长）');
+  const ids = Object.keys(D.POKEMON).map(Number);
+  check(typeof D.rarityScoreOf === 'function' && typeof D.rarityTierOf === 'function'
+    && typeof D.computeRarity === 'undefined', '稀有度不再实时计算（computeRarity 已移除，只保留校验函数）');
+  let bad = 0;
+  ids.forEach(id => {
+    const m = D.POKEMON[id];
+    if (D.rarityTierOf(D.rarityScoreOf(m).total) !== m.rarity) bad++;
+  });
+  check(bad === 0, '50 只档位全部与「≤4 普通 / 5~10 非凡 / ≥11 稀有」固定阈值一致');
   const dist = { common: 0, uncommon: 0, rare: 0 };
-  Object.keys(D.POKEMON).forEach(k => dist[D.POKEMON[k].rarity]++);
-  check(dist.rare > 0 && dist.uncommon > 0 && dist.common > 0, '三档都有宝可梦');
-  check(Math.abs(dist.common / 50 - 0.5) < 0.1 && Math.abs(dist.rare / 50 - 0.2) < 0.1,
-    '分档比例贴近 50/30/20（同分整组归档导致小幅偏差）');
-  // 同分必须同档
+  ids.forEach(id => dist[D.POKEMON[id].rarity]++);
+  check(dist.common === 24 && dist.uncommon === 16 && dist.rare === 10,
+    '固定档位分布 24/16/10（与实时计算版本逐只一致，出现率零变化）');
   const byScore = {};
-  Object.keys(D.POKEMON).forEach(k => {
-    const t = D.rarityScoreOf(D.POKEMON[k]).total;
-    (byScore[t] = byScore[t] || new Set()).add(D.POKEMON[k].rarity);
+  ids.forEach(id => {
+    const t = D.rarityScoreOf(D.POKEMON[id]).total;
+    (byScore[t] = byScore[t] || new Set()).add(D.POKEMON[id].rarity);
   });
-  check(Object.keys(byScore).every(t => byScore[t].size === 1), '同分同档，无同分跨档');
-  // 相对分位对数值膨胀鲁棒：把每只的「综合分」整体 ×50（模拟无尽模式后期全体变强），
-  // 排序与同分分组结构完全不变 → 切点与分档比例必然恒定
-  const scaled = {};
-  Object.keys(D.POKEMON).forEach(k => {
-    const t = D.rarityScoreOf(D.POKEMON[k]).total;
-    scaled[k] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: t * 50 }] } };
+  check(Object.keys(byScore).every(t => byScore[t].size === 1), '同潜力分同档，无同分跨档');
+  const rank = { common: 0, uncommon: 1, rare: 2 };
+  const sorted = ids.map(id => ({ s: D.rarityScoreOf(D.POKEMON[id]).total, r: rank[D.POKEMON[id].rarity] }))
+    .sort((a, b) => a.s - b.s);
+  check(sorted.every((x, i) => i === 0 || x.r >= sorted[i - 1].r), '档位随潜力分单调递增（更强不会反而更低档）');
+  // 档位是写死的常量：能力数值再膨胀，已定档的宝可梦也不会自己漂移
+  const before = D.POKEMON[1].rarity;
+  const fake = { base: 50, stage: 3, ability: { effects: [{ kind: 'flat', value: 100 }] } };
+  check(D.rarityScoreOf(fake).total > 11 && D.POKEMON[1].rarity === before,
+    '能力数值膨胀不会让已写死的档位自动漂移（只有新宝可梦按阈值定档）');
+  const snapshot = ids.map(id => D.POKEMON[id].rarity).join(',');
+  D.rarityTierOf(999); D.rarityScoreOf(D.POKEMON[6]);
+  check(ids.map(id => D.POKEMON[id].rarity).join(',') === snapshot, '校验函数零副作用，不会改写档位');
+  // 进化链不倒挂：允许相邻同档，禁止下降
+  let chainBad = 0;
+  ids.forEach(head => {
+    if (ids.some(x => D.POKEMON[x].evolveTo === head)) return;
+    let cur = head, guard = 0, prev = -1;
+    while (cur != null && D.POKEMON[cur] && guard++ < 10) {
+      const r = rank[D.POKEMON[cur].rarity];
+      if (r < prev) chainBad++;
+      prev = r;
+      cur = D.POKEMON[cur].evolveTo;
+    }
   });
-  D.computeRarity(scaled);
-  const d2 = { common: 0, uncommon: 0, rare: 0 };
-  Object.keys(scaled).forEach(k => d2[scaled[k].rarity]++);
-  check(d2.common === dist.common && d2.uncommon === dist.uncommon && d2.rare === dist.rare,
-    '综合分 ×50 后分档比例恒定（相对分位不受数值膨胀影响）');
-  // 离群值：注入 1 只 S=100 的超强宝可梦，三档仍然存在、比例不爆
-  const withOut = {};
-  Object.keys(D.POKEMON).forEach(k => {
-    const t = D.rarityScoreOf(D.POKEMON[k]).total;
-    withOut[k] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: t }] } };
-  });
-  withOut[9999] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: 100 }] } };
-  D.computeRarity(withOut);
-  const d3 = { common: 0, uncommon: 0, rare: 0 };
-  Object.keys(withOut).forEach(k => d3[withOut[k].rarity]++);
-  check(d3.common > 0 && d3.uncommon > 0 && d3.rare > 0 && d3.rare <= 12,
-    '注入 S=100 离群值后三档仍存在且稀有档未被拉爆');
+  check(chainBad === 0, '进化链稀有度不倒挂（可同档，绝不下降）');
   check(D.POKEMON[1].rarity === 'common' && D.POKEMON[4].rarity === 'common' && D.POKEMON[7].rarity === 'common',
-    '御三家按强度降为普通档（接受降档）');
+    '御三家按固定阈值自然落普通档（不特殊照顾）');
 }
 
 // ---- 稀有度 ----

@@ -7,7 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 
 const BASE = process.argv[2] || 'https://poke-rent.pages.dev';
-const V = '16';
+const V = '17';
 const IDS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,25,26,27,37,43,
   50,51,54,58,60,63,64,65,66,67,68,74,75,76,81,86,87,95,96,106,109,125,127,131,140,144];
 
@@ -66,20 +66,21 @@ check(css.text.includes('.dex-grid') && css.text.includes('max-height:88vh'), '�
 const js = await get('/js/data.js?v=' + V);
 check(js.ok, 'data.js 可访问');
 check(js.text.includes('saveVersion: 7'), '存档版本 saveVersion=7（361→131 纯加法迁移）');
-check(js.text.includes('cacheVersion: 16'), '缓存版本 cacheVersion=16');
+check(js.text.includes('cacheVersion: 17'), '缓存版本 cacheVersion=17');
 check(js.text.includes('全部出自初代 151') || js.text.includes('初代 151'), '数据层标注初代 151 来源');
 ['fighting:', 'flying:', 'poison:', 'rock:', 'bug:', 'psychic:'].forEach(k =>
   check(js.text.includes(k), '12 属性含 ' + k.replace(':', '')));
 check(/electric:\s*\{[^}]*beats:\s*\['water',\s*'flying'\]/.test(js.text), '电克水+飞行（配平后克制表）');
 check(/ice:\s*\{[^}]*beats:\s*\['grass',\s*'flying'\]/.test(js.text), '冰克草+飞行（配平后克制表）');
-check(js.text.includes('function computeRarity') && js.text.includes('function rarityScoreOf'),
-  '稀有度按无上限公式实时计算已部署');
-check(!js.text.includes('S 封顶') && js.text.includes('绝不做人为封顶'), '稀有度公式不设强度上限');
+check(js.text.includes('function rarityTierOf') && js.text.includes('function rarityScoreOf')
+  && !js.text.includes('function computeRarity') && !js.text.includes('computeRarity(POKEMON)'),
+  '稀有度改为写死常量、不再实时计算（computeRarity 已移除）');
+check(js.text.includes('固定绝对阈值') && js.text.includes('≤4 分普通'), '稀有度按固定绝对阈值定档');
 check(js.text.includes('stage: 3') && js.text.includes('evolveTo: 3'), '三段进化链已部署');
 check(js.text.includes("name: '拉普拉斯'") && js.text.includes('id: 131'), '131 拉普拉斯已替换退役宝可梦');
 check(!/^\s*361:\s*\{/m.test(js.text) && !/name: '雪童子'/.test(js.text), '数据层不再定义 361 号宝可梦');
 check(js.text.includes('50 只 = 12 属性'), '数据层标注 50 只 / 12 属性');
-check(js.text.includes('稀有度按宝可梦的能力强度动态分档'), '规则页稀有度文案改为动态分档');
+check(js.text.includes('稀有度是每只宝可梦固定的固有属性'), '规则页稀有度文案改为固定档位');
 check(js.text.includes('最多可进化三段'), '规则页说明三段进化');
 
 const dex = await get('/js/dex-data.js?v=' + V);

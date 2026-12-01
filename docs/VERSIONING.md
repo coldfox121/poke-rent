@@ -4,18 +4,20 @@
 
 所有静态资源引用必须带 `?v=N`，且 `index.html` 与 JS 内部动态拼接的版本号必须一致：
 
-- `index.html` 中 `style.css?v=16`、`js/data.js?v=16`、`js/dex-data.js?v=16`、`js/engine.js?v=16`、`js/ui.js?v=16`、`assets/items/poke-ball.png?v=16`
-- `ability-design.html` 中 `js/data.js?v=16`（在线能力设计页从数据层动态生成 50 只清单，也要跟同一版本号）
+- `index.html` 中 `style.css?v=17`、`js/data.js?v=17`、`js/dex-data.js?v=17`、`js/engine.js?v=17`、`js/ui.js?v=17`、`assets/items/poke-ball.png?v=17`
+- `ability-design.html` 中 `js/data.js?v=17`（在线能力设计页从数据层动态生成 50 只清单，也要跟同一版本号）
 - `js/ui.js` 中 `CACHE_V = D.CONFIG.cacheVersion`，与上面保持同步（精灵图、道具图均由 `v()` 动态拼接，无需手写版本号）
-- `js/data.js` 中 `CONFIG.cacheVersion = 16`
+- `js/data.js` 中 `CONFIG.cacheVersion = 17`
 - `tools/live-check.mjs` 顶部 `const V` 必须与上面保持一致（线上验收靠它拼接资源 URL，落后会造成误报）
 - 新增静态文件（`js/dex-data.js`）也必须带同一个 `?v=N`，并加入 `tools/live-check.mjs` 校验
 
 **改任何静态文件必须同步递增所有 `?v=N`**，否则浏览器缓存会导致用户看到旧版本。
 
+**v1.9.1（`?v=17`）**：稀有度静态化，改动了 `js/data.js`、`index.html`、`ability-design.html`、`tools/live-check.mjs` 与三份文档，故 16→17；`SAVE_VERSION` 保持 7（rarity 不写入存档，零迁移）。
+
 ## 存档版本 `SAVE_VERSION`
 
-`js/data.js` 中 `CONFIG.saveVersion`，当前为 **7**。历史：v1.1.0 新增 `contrib`；v1.3.0 新增 `postRentOffer`；v1.4.0 `itemOffer` 由单 id 改为数组；v1.5.0~v1.5.3 均为 UI/流程改动，未升级；**v1.5.4 新增 `lastContrib`（上一转按物种贡献）**，故 4→5；**v1.8.0 进化改为「每只独立计数」，新增 4 个字段**，故 5→6；**v1.9.0 宝可梦扩到 50 只全部出自初代 151，361 雪童子（第三世代）退役**，故 6→7（见下节）：
+`js/data.js` 中 `CONFIG.saveVersion`，当前为 **7**。历史：v1.1.0 新增 `contrib`；v1.3.0 新增 `postRentOffer`；v1.4.0 `itemOffer` 由单 id 改为数组；v1.5.0~v1.5.3 均为 UI/流程改动，未升级；**v1.5.4 新增 `lastContrib`（上一转按物种贡献）**，故 4→5；**v1.8.0 进化改为「每只独立计数」，新增 4 个字段**，故 5→6；**v1.9.0 宝可梦扩到 50 只全部出自初代 151，361 雪童子（第三世代）退役**，故 6→7（见下节）；**v1.9.1 稀有度改为写死常量，`rarity` 不入库、存档结构不变，保持 7 不升级**：
 
 - `uids`：与 `pool` 等长，第 i 张卡的独立身份（`'u1'`、`'u2'`…）
 - `gridUids`：与 `lastGrid`（20 格）对齐，每格属于哪只
