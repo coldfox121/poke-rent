@@ -64,7 +64,9 @@
       var s = localStorage.getItem(DEX_KEY);
       if (s) {
         var arr = JSON.parse(s);
-        if (Array.isArray(arr)) return arr.filter(function (id) { return !!POKEMON[id]; });
+        // v7：361 雪童子退役 → 131 拉普拉斯，旧图鉴点亮记录不丢
+        if (Array.isArray(arr)) return arr.map(function (id) { return id === 361 ? 131 : id; })
+          .filter(function (id, i, a) { return !!POKEMON[id] && a.indexOf(id) === i; });
       }
     } catch (e) {}
     return [];
@@ -108,6 +110,26 @@
     // v3 的 itemOffer 是单个 id，v4 起改为数组（纯加法迁移：旧值转成单元素数组）
     if (typeof g.itemOffer === 'string') g.itemOffer = [g.itemOffer];
     if (!Array.isArray(g.itemOffer)) g.itemOffer = [];
+    // v7 纯加法迁移：361 雪童子（第三世代）退役，映射为 131 拉普拉斯（初代，同冰属性、同环境能力）
+    // 只替换物种 id 引用，不删字段、不丢进度：pool / lastGrid / offer 逐项替换，
+    // contrib / lastContrib / evolveCount 按 key 映射（若新旧 key 同时存在则金额相加，绝不覆盖）
+    var LEGACY_ID = 361, REPLACE_ID = 131;
+    function mapId(x) { return x === LEGACY_ID || x === '361' ? REPLACE_ID : x; }
+    ['pool', 'lastGrid', 'offer'].forEach(function (k) {
+      if (Array.isArray(g[k])) g[k] = g[k].map(mapId);
+    });
+    ['contrib', 'lastContrib', 'evolveCount'].forEach(function (k) {
+      if (!g[k] || typeof g[k] !== 'object') return;
+      var src = g[k], out = {};
+      Object.keys(src).forEach(function (key) {
+        var nk = String(mapId(key));
+        if (Object.prototype.hasOwnProperty.call(out, nk)) {
+          out[nk] = (typeof out[nk] === 'number' && typeof src[key] === 'number')
+            ? out[nk] + src[key] : out[nk];
+        } else out[nk] = src[key];
+      });
+      g[k] = out;
+    });
     if (typeof g.rentIndex !== 'number' || g.rentIndex < 0) g.rentIndex = 0;
     // 旧版 12 轮存档的进度已超过新版 7 轮：保留数值，按通关处理，避免数组越界
     if (g.rentIndex >= D.CONFIG.rentCount && g.phase !== 'win' && g.phase !== 'gameover') g.phase = 'win';
@@ -638,8 +660,8 @@
   function dexFunctionText(id) {
     var mon = POKEMON[id], ty = TYPES[mon.type];
     var s = '属性 ' + ty.name + ' · 基础收益 ' + mon.base + ' 金';
-    if (mon.evolveTo) s += ' · 累计上屏 ' + E.evolveThresholdOf(game) + ' 次后可确认进化为 ' + POKEMON[mon.evolveTo].name + '（基础 3 金）';
-    else s += ' · 无进化形态';
+    if (mon.evolveTo) s += ' · 累计上屏 ' + E.evolveThresholdOf(game) + ' 次后可确认进化为 ' + POKEMON[mon.evolveTo].name + '（基础 ' + POKEMON[mon.evolveTo].base + ' 金）';
+    else s += ' · 无后续进化形态';
     s += ' · 稀有度 ' + RARITY[mon.rarity].name;
     return s;
   }
@@ -661,13 +683,16 @@
   }
 
   function dexEvoChainHtml(id) {
-    var pre = preEvolutionOf(id), next = POKEMON[id].evolveTo;
-    var parts = [];
-    if (pre) parts.push(dexEvoNode(pre));
-    parts.push(dexEvoNode(id));
-    if (next) parts.push(dexEvoNode(next));
+    // 三段链需展示完整链：先回溯到链头，再沿 evolveTo 一路列到链尾
+    var head = id, guard = 0, p;
+    while ((p = preEvolutionOf(head)) != null && guard++ < 10) head = p;
+    var parts = [], cur = head, g2 = 0;
+    while (cur != null && POKEMON[cur] && g2++ < 10) {
+      parts.push(dexEvoNode(cur));
+      cur = POKEMON[cur].evolveTo;
+    }
     return '进化链：' + parts.join(' <span class="arrow">→</span> ')
-      + ((!pre && !next) ? ' <span class="muted">（无进化形态）</span>' : '');
+      + (parts.length < 2 ? ' <span class="muted">（无进化形态）</span>' : '');
   }
 
   function renderDexDetail(id) {

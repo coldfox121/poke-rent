@@ -114,5 +114,37 @@ check(mv6b.gridUids[0] === 'u2' && mv6b.gridUids[2] === 'u1', '新档 gridUids �
 const mv6c = migrate({ seed: 9, pool: [1], futureField: { deep: 1 } });
 check(mv6c.futureField.deep === 1, 'v6 迁移后未知字段仍原样保留');
 
+// 测试8：v7 纯加法迁移 —— 361 雪童子（第三世代）退役映射为 131 拉普拉斯（初代）
+const v6legacy = {
+  saveVersion: 6, seed: 55, coins: 77,
+  pool: [1, 4, 361, 7], uids: ['u1', 'u2', 'u3', 'u4'], nextUid: 5,
+  evoByUid: { u1: 1, u2: 2, u3: 3, u4: 0 },
+  gridUids: [null, null, 'u3'].concat(new Array(17).fill(null)),
+  lastGrid: [1, 4, 361].concat(new Array(17).fill(null)),
+  offer: [361, 4],
+  evolveCount: { '361': 2 },
+  contrib: { '361': 40, '4': 12 },
+  lastContrib: { '361': 7 },
+  itemOffer: ['coffee'], rentIndex: 2,
+  futureField: { keep: 1 }
+};
+const mv7 = migrate(v6legacy);
+check(mv7.pool.join(',') === '1,4,131,7', 'v7 卡池 361 → 131，其余原样');
+check(mv7.lastGrid[2] === 131 && mv7.lastGrid[0] === 1, 'v7 lastGrid 361 → 131，其它格不变');
+check(mv7.offer.join(',') === '131,4', 'v7 三选一 offer 中的 361 → 131');
+check(mv7.evolveCount['131'] === 2 && mv7.evolveCount['361'] === undefined, 'v7 旧进化计数迁移到新 id');
+check(mv7.contrib['131'] === 40 && mv7.contrib['4'] === 12, 'v7 贡献榜迁移且不覆盖其它物种');
+check(mv7.lastContrib['131'] === 7, 'v7 上一转贡献迁移');
+check(mv7.coins === 77 && mv7.rentIndex === 2, 'v7 迁移不动金币与轮次');
+check(mv7.uids.join(',') === 'u1,u2,u3,u4' && mv7.evoByUid.u3 === 3, 'v7 不动 uid 与各自累计次数');
+check(mv7.itemOffer[0] === 'coffee' && mv7.futureField.keep === 1, 'v7 道具奖励与未知字段原样保留');
+// 新旧 key 同时存在时金额相加，绝不覆盖
+const mv7b = migrate({ seed: 1, pool: [1], contrib: { '361': 30, '131': 5 } });
+check(mv7b.contrib['131'] === 35, 'v7 新旧 id 贡献同时存在时相加（不丢钱）');
+// 新档（v7）不含 361 时完全原样
+const mv7c = migrate({ saveVersion: 7, seed: 2, pool: [131, 4], uids: ['u1', 'u2'], nextUid: 3,
+  evoByUid: { u1: 1, u2: 0 }, contrib: { '131': 9 } });
+check(mv7c.pool.join(',') === '131,4' && mv7c.contrib['131'] === 9, 'v7 新档原样保留，不重复映射');
+
 console.log(failures === 0 ? '\n全部通过' : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

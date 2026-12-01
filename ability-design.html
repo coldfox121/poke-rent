@@ -62,27 +62,24 @@ footer{position:fixed;left:0;right:0;bottom:0;background:rgba(244,241,234,.96);b
 </div>
 <footer><button class="primary" id="btn-save2">保存到线上</button></footer>
 
+<script src="js/data.js?v=16"></script>
 <script>
-var MONS = [
-  {id:1,name:'妙蛙种子',meta:'草 / 基础 1 / 稀有',ability:'萌芽',desc:'相邻每有 1 只宝可梦 +1，最多 +2',phase:'一期'},
-  {id:2,name:'妙蛙草',meta:'草 / 基础 3 / 稀有',ability:'繁茂',desc:'相邻每有 1 只宝可梦 +1，最多 +4',phase:'一期'},
-  {id:43,name:'走路草',meta:'草 / 基础 1 / 普通',ability:'扎根',desc:'位于底行 +3，其余位置 0',phase:'一期'},
-  {id:4,name:'小火龙',meta:'火 / 基础 1 / 稀有',ability:'火苗',desc:'每克制 1 个邻居 +1，最多 +3',phase:'一期'},
-  {id:5,name:'火恐龙',meta:'火 / 基础 3 / 稀有',ability:'烈焰',desc:'每克制 1 个邻居 +2，最多 +6',phase:'一期'},
-  {id:37,name:'六尾',meta:'火 / 基础 1 / 普通',ability:'暖炉',desc:'相邻火属性各 +1，最多 +2',phase:'一期'},
-  {id:7,name:'杰尼龟',meta:'水 / 基础 1 / 稀有',ability:'水枪',desc:'相邻每有 1 只水属性 +1，最多 +2',phase:'一期'},
-  {id:8,name:'卡咪龟',meta:'水 / 基础 3 / 稀有',ability:'水炮',desc:'相邻每有 1 只水属性 +2，最多 +4',phase:'一期'},
-  {id:54,name:'可达鸭',meta:'水 / 基础 1 / 普通',ability:'发呆',desc:'自身产出归零，左右相邻各 +2',phase:'一期'},
-  {id:25,name:'皮卡丘',meta:'电 / 基础 1 / 非凡',ability:'静电',desc:'没有被任何邻居克制时 +2',phase:'一期'},
-  {id:26,name:'雷丘',meta:'电 / 基础 3 / 稀有',ability:'十万伏特',desc:'被自己克制的邻居格各 +2',phase:'一期'},
-  {id:81,name:'小磁怪',meta:'电 / 基础 1 / 普通',ability:'磁力',desc:'相邻电属性各 +1，自身 +1',phase:'一期'},
-  {id:50,name:'地鼠',meta:'地面 / 基础 1 / 普通',ability:'打洞',desc:'角落 +3 / 边缘 +1 / 内部 0',phase:'一期'},
-  {id:51,name:'三地鼠',meta:'地面 / 基础 3 / 非凡',ability:'三重洞',desc:'角落 +4 / 边缘 +2 / 内部 +1',phase:'一期'},
-  {id:95,name:'大岩蛇',meta:'地面 / 基础 1 / 稀有',ability:'岩壁',desc:'邻域每有 1 只宝可梦 +1，最多 +4',phase:'一期'},
-  {id:86,name:'小海狮',meta:'冰 / 基础 1 / 普通',ability:'冰息',desc:'被自己克制的邻居本转不产出，自身 +1',phase:'二期'},
-  {id:87,name:'白海狮',meta:'冰 / 基础 3 / 非凡',ability:'极寒',desc:'被自己克制的邻居本转不产出，自身 +2',phase:'二期'},
-  {id:361,name:'雪童子',meta:'冰 / 基础 1 / 普通',ability:'雪隐',desc:'场上冰属性 ≥3 只时 +3',phase:'一期'}
-];
+// 从数据层动态生成：50 只全部取自初代 151，扩容后无需再改本页
+var MONS = (function () {
+  var D = window.PR && window.PR.data;
+  if (!D) return [];
+  return Object.keys(D.POKEMON).map(Number).sort(function (a, b) { return a - b; }).map(function (id) {
+    var m = D.POKEMON[id], a = m.ability;
+    return {
+      id: id,
+      name: m.name,
+      meta: D.TYPES[m.type].name + ' / 基础 ' + m.base + ' / ' + D.RARITY[m.rarity].name,
+      ability: a.name,
+      desc: a.text.replace(/。$/, ''),
+      phase: m.stage + '阶'
+    };
+  });
+})();
 var STATUS = ['待定','保留草案','已修改','不要了'];
 var KEY = 'ability-design-local';
 var state = { items: {}, proposals: [], savedAt: null };

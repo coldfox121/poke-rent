@@ -44,7 +44,7 @@ console.log('== 规则单测 ==');
   const filled = E.rollGrid(g).filter(x => x !== null);
   check(filled.length === 3, '卡池 3 只 → 上屏 3 只');
   check(new Set(filled).size === 3, '上屏的 3 只各出现一次（无重复）');
-  g.pool = [1, 2, 43, 4, 5, 37, 7, 8, 54, 25, 26, 81, 50, 51, 95, 86, 87, 361, 1, 4]; // 18 种 + 2 重复
+  g.pool = [1, 2, 3, 43, 4, 5, 6, 37, 7, 8, 9, 54, 25, 26, 81, 50, 51, 95, 1, 4]; // 18 种 + 2 重复
   const full = E.rollGrid(g).filter(x => x !== null);
   check(full.length === 20, '卡池 20 只 → 上屏 20 格满格');
   check(new Set(full).size === 18, '卡池中重复物种照原作重复上屏');
@@ -121,8 +121,101 @@ check(E.neighbors(1).length === 5, '边中 5 邻居');
   const suppress = new Array(20).fill(null); suppress[0] = 86; suppress[1] = 1;
   check(E.cellGain(1, suppress, 1) === 0, '冰息压制被自己克制的邻居');
   check(E.cellGain(86, suppress, 0) === 3, '冰息自身：克制 2 + 能力 1');
-  const ice3 = new Array(20).fill(null); ice3[0] = 86; ice3[1] = 87; ice3[2] = 361;
-  check(E.cellGain(361, ice3, 2) === 4, '雪隐在场上 3 只冰属性时 +3');
+  const ice3 = new Array(20).fill(null); ice3[0] = 86; ice3[1] = 87; ice3[2] = 131;
+  check(E.cellGain(131, ice3, 2) === 4, '乘浪在场上 3 只冰属性时 +3');
+}
+// ---- 12 属性克制表 ----
+{
+  const T = D.TYPES;
+  check(Object.keys(T).length === 12, '12 属性克制表');
+  check(T.electric.beats.join('/') === 'water/flying', '电改为克水+飞行');
+  check(T.ice.beats.join('/') === 'grass/flying', '冰改为克草+飞行');
+  const deg = {}; Object.keys(T).forEach(k => deg[k] = 0);
+  Object.keys(T).forEach(k => T[k].beats.forEach(b => deg[b]++));
+  check(Object.keys(deg).every(k => deg[k] >= 1 && deg[k] <= 3), '每个属性被克数 1~3，无极端值');
+  // 新属性确实能参与克制结算
+  const fg = new Array(20).fill(null); fg[0] = 66; fg[1] = 74; // 腕力(格斗) 克 小拳石(岩石)
+  check(E.cellGain(66, fg, 0) > 1, '格斗克岩石参与收益结算');
+}
+
+// ---- 三段进化：链式 evolveTo、同 kind 只加数值、50 只全初代 ----
+{
+  const ids = Object.keys(D.POKEMON).map(Number);
+  check(ids.length === 50, '图鉴 50 只');
+  check(ids.every(i => i >= 1 && i <= 151), '50 只全部出自初代 151');
+  check(D.POKEMON[2].evolveTo === 3 && D.POKEMON[3].evolveTo === null, '妙蛙链为三段，三阶无后续');
+  check(D.POKEMON[1].ability.effects[0].kind === D.POKEMON[2].ability.effects[0].kind
+    && D.POKEMON[2].ability.effects[0].kind === D.POKEMON[3].ability.effects[0].kind,
+    '妙蛙链三段同 kind（玩家不用重学机制）');
+  check(D.POKEMON[1].base < D.POKEMON[2].base && D.POKEMON[2].base < D.POKEMON[3].base,
+    '三段基础产出 1 → 3 → 5 递增');
+  const maxes = [1, 2, 3].map(i => D.POKEMON[i].ability.effects[0].max);
+  check(maxes[0] < maxes[1] && maxes[1] < maxes[2], '三段能力数值上限递增（+2/+4/+6）');
+  // 逐段真实进化：同一只 uid 达标两次，一阶 → 二阶 → 三阶
+  const g = E.createGame(1);
+  g.pool = [1]; E.ensureUidState(g);
+  g.uids = ['u1']; g.nextUid = 2; g.evoByUid = { u1: 0 };
+  const grid = new Array(20).fill(null), gu = new Array(20).fill(null);
+  grid[0] = 1; gu[0] = 'u1';
+  for (let i = 0; i < 4; i++) E.applyEvolution(g, grid, gu);
+  check(g.evoByUid.u1 === 4 && E.canEvolve(g, 'u1'), '一阶达标可进化');
+  check(E.evolve(g, 'u1').ok && g.pool[0] === 2, '第一次进化 1 → 2');
+  check(!E.canEvolve(g, 'u1') && g.evoByUid.u1 === 0, '进化后重新累计');
+  grid[0] = 2;
+  for (let i = 0; i < 4; i++) E.applyEvolution(g, grid, gu);
+  check(E.canEvolve(g, 'u1'), '二阶再次达标仍可进化（三段链生效）');
+  const r2 = E.evolve(g, 'u1');
+  check(r2.ok && g.pool[0] === 3 && r2.tos[0] === 3, '第二次进化 2 → 3 且返回三阶形态供图鉴点亮');
+  check(g.uids[0] === 'u1' && g.pool.length === g.uids.length, '三段进化 uid 保持不变、卡池与 uid 等长');
+  check(!E.canEvolve(g, 'u1'), '三阶为链尾，不再进化');
+  // 进化链档位只升不降（稀有度公式 E 项）
+  const sc = [1, 2, 3].map(i => D.rarityScoreOf(D.POKEMON[i]).total);
+  check(sc[0] < sc[1] && sc[1] < sc[2], '三段综合分递增，稀有度只升不降');
+}
+
+// ---- 稀有度公式：无上限 S + 相对分位、不规定强度上限 ----
+{
+  check(typeof D.rarityScoreOf === 'function' && typeof D.computeRarity === 'function', '稀有度公式随数据层导出');
+  const s6 = D.rarityScoreOf(D.POKEMON[6]);
+  check(s6.S === 9 && s6.total === 9 + 5 + 4, '喷火龙能力上限 S=9 未被封顶（允许无尽模式无限增长）');
+  const dist = { common: 0, uncommon: 0, rare: 0 };
+  Object.keys(D.POKEMON).forEach(k => dist[D.POKEMON[k].rarity]++);
+  check(dist.rare > 0 && dist.uncommon > 0 && dist.common > 0, '三档都有宝可梦');
+  check(Math.abs(dist.common / 50 - 0.5) < 0.1 && Math.abs(dist.rare / 50 - 0.2) < 0.1,
+    '分档比例贴近 50/30/20（同分整组归档导致小幅偏差）');
+  // 同分必须同档
+  const byScore = {};
+  Object.keys(D.POKEMON).forEach(k => {
+    const t = D.rarityScoreOf(D.POKEMON[k]).total;
+    (byScore[t] = byScore[t] || new Set()).add(D.POKEMON[k].rarity);
+  });
+  check(Object.keys(byScore).every(t => byScore[t].size === 1), '同分同档，无同分跨档');
+  // 相对分位对数值膨胀鲁棒：把每只的「综合分」整体 ×50（模拟无尽模式后期全体变强），
+  // 排序与同分分组结构完全不变 → 切点与分档比例必然恒定
+  const scaled = {};
+  Object.keys(D.POKEMON).forEach(k => {
+    const t = D.rarityScoreOf(D.POKEMON[k]).total;
+    scaled[k] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: t * 50 }] } };
+  });
+  D.computeRarity(scaled);
+  const d2 = { common: 0, uncommon: 0, rare: 0 };
+  Object.keys(scaled).forEach(k => d2[scaled[k].rarity]++);
+  check(d2.common === dist.common && d2.uncommon === dist.uncommon && d2.rare === dist.rare,
+    '综合分 ×50 后分档比例恒定（相对分位不受数值膨胀影响）');
+  // 离群值：注入 1 只 S=100 的超强宝可梦，三档仍然存在、比例不爆
+  const withOut = {};
+  Object.keys(D.POKEMON).forEach(k => {
+    const t = D.rarityScoreOf(D.POKEMON[k]).total;
+    withOut[k] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: t }] } };
+  });
+  withOut[9999] = { base: 0, stage: 1, ability: { effects: [{ kind: 'flat', value: 100 }] } };
+  D.computeRarity(withOut);
+  const d3 = { common: 0, uncommon: 0, rare: 0 };
+  Object.keys(withOut).forEach(k => d3[withOut[k].rarity]++);
+  check(d3.common > 0 && d3.uncommon > 0 && d3.rare > 0 && d3.rare <= 12,
+    '注入 S=100 离群值后三档仍存在且稀有档未被拉爆');
+  check(D.POKEMON[1].rarity === 'common' && D.POKEMON[4].rarity === 'common' && D.POKEMON[7].rarity === 'common',
+    '御三家按强度降为普通档（接受降档）');
 }
 
 // ---- 稀有度 ----

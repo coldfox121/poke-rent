@@ -148,7 +148,7 @@ check(await page.$eval('#hud-coins', el => el.textContent) === '1', '初始金�
 check(await page.$$eval('#reel .cell', els => els.length) === 20, '20 格网格');
 check(await page.$$eval('#pool .pool-chip', els => els.length) === 3, '初始卡池御三家 3 只');
 check(await page.$eval('#hud-progress', el => el.textContent) === '1/7', '进度显示 1/7（当前所在轮次）');
-check(await page.$eval('#dex-count', el => /3\/18/.test(el.textContent)), '图鉴按钮显示已点亮 3/18');
+check(await page.$eval('#dex-count', el => /3\/50/.test(el.textContent)), '图鉴按钮显示已点亮 3/50');
 check(await page.$$eval('#pool .pool-chip .pool-num', els => els.length) === 3, '卡池每种显示 ×N 张数');
 check(await page.$$eval('#pool .pool-type', els => els.length === 3 && els.every(el => el.textContent.trim())), '卡池 chip 显示宝可梦属性');
 
@@ -159,15 +159,17 @@ await page.waitForSelector('#rules-layer', { visible: true });
 check(await page.$$eval('.rule', els => els.length) >= 8, '规则页含目标/转动/克制等条目');
 check(await page.$eval('#rules-modal', el => el.textContent.includes('属性克制奖励') && el.textContent.includes('基础值 ×2')),
   '规则页写明属性克制奖励规则');
-check(await page.$$eval('.type-row', els => els.length) === 6, '规则页含 6 属性克制表');
+check(await page.$$eval('.type-row', els => els.length) === 12, '规则页含 12 属性克制表');
 await page.click('#m-rules-close');
 check(await page.$eval('#rules-layer', el => el.style.display) === 'none', '规则弹窗可关闭');
 
 // ---- 图鉴弹窗 ----
 await page.click('#btn-dex');
 await page.waitForSelector('#dex-layer', { visible: true });
-check(await page.$$eval('.dex-card', els => els.length) === 18, '图鉴列出 18 只');
-check(await page.$$eval('.dex-card.locked', els => els.length) === 15, '开局 3 只点亮、15 只未点亮');
+check(await page.$$eval('.dex-card', els => els.length) === 50, '图鉴列出 50 只');
+const lockedCount = await page.$$eval('.dex-card.locked', els => els.length);
+const dexTotal = await page.evaluate(() => Object.keys(window.PR.data.POKEMON).length);
+check(lockedCount === dexTotal - 3, `开局 3 只点亮、${dexTotal - 3} 只未点亮（共 ${dexTotal} 只）`);
 await page.click('.dex-card:not(.locked)');
 check(await page.$eval('#dex-detail', el => el.textContent.includes('图鉴说明') && el.textContent.includes('基础信息')),
   '图鉴详情含官方说明 + 基础信息');
@@ -298,7 +300,7 @@ for (let i = 0; i < 5; i++) await page.click('#hud-progress-box');
 check(await page.$eval('#debug-layer', el => el.style.display) === 'flex', '连点进度 5 次输入密码后打开调试窗口');
 check(await page.$$eval('.debug-cell', els => els.length) === 20, '调试窗口与实战盘面一致（5×4）');
 check(await page.$eval('.debug-cell.center', el => !!el), '调试窗口默认有结算目标格');
-check(await page.$$eval('.debug-chip', els => els.length) === 18, '调试窗口可选 18 只宝可梦');
+check(await page.$$eval('.debug-chip', els => els.length) === 50, '调试窗口可选 50 只宝可梦');
 // 点选小火龙放入结算目标格
 await page.click('.debug-chip[data-id="4"]');
 await page.click('.debug-cell.center');
@@ -352,15 +354,12 @@ await page.waitForFunction(() => document.getElementById('modal-layer').style.di
 // file:// 同一页反复 reload 会与动画计时器竞态，这里改用独立页面 +
 // 文档创建前注入存档（单次 goto，不 reload），与后续清档测试完全隔离
 let evoPage = null, evoBrowser = null;
-async function injectEvoSave(evo, dexIds) {
-  const pool = [1, 4, 4, 7], uids = ['u1', 'u2', 'u3', 'u4'];
+async function injectEvoSave(evo, dexIds, cfg) {
+  const pool = (cfg && cfg.pool) || [1, 4, 4, 7], uids = ['u1', 'u2', 'u3', 'u4'];
   const lastGrid = new Array(20).fill(null), gridUids = new Array(20).fill(null);
-  lastGrid[0] = 1; gridUids[0] = 'u1';
-  lastGrid[1] = 4; gridUids[1] = 'u2';
-  lastGrid[2] = 4; gridUids[2] = 'u3';
-  lastGrid[3] = 7; gridUids[3] = 'u4';
+  for (let i = 0; i < pool.length; i++) { lastGrid[i] = pool[i]; gridUids[i] = uids[i]; }
   const save = {
-    saveVersion: 6, seed: 4242, coins: 100, pool: pool, uids: uids,
+    saveVersion: 7, seed: 4242, coins: 100, pool: pool, uids: uids,
     evoByUid: evo, nextUid: 5, gridUids: gridUids, evolveCount: {},
     contrib: {}, lastContrib: {}, items: [], tokens: { pokeBall: 0, centerPass: 0 },
     rentIndex: 0, spinsLeft: 5, totalSpins: 0, coffeeUsed: false,
@@ -417,8 +416,8 @@ await new Promise(r => setTimeout(r, 150));
 const poolA = await readPool();
 check(poolA.filter(x => x === 5).length === 1 && poolA.filter(x => x === 4).length === 1,
   '单独进化：只有 1 只变火恐龙，另一只小火龙保持原样');
-check(/4\/18/.test(await evoPage.$eval('#dex-count', el => el.textContent)) && /3\/18/.test(dexBefore),
-  `进化后点亮图鉴（${dexBefore} → 4/18）`);
+check(/4\/50/.test(await evoPage.$eval('#dex-count', el => el.textContent)) && /3\/50/.test(dexBefore),
+  `进化后点亮图鉴（${dexBefore} → 4/50）`);
 check(await evoPage.evaluate(() => JSON.parse(localStorage.getItem('poke-rent-dex')).includes(5)),
   '进化产生的新形态写入跨局图鉴');
 
@@ -442,6 +441,21 @@ await new Promise(r => setTimeout(r, 150));
 const poolB2 = await readPool();
 check(poolB2.filter(x => x === 5).length === 2 && poolB2.filter(x => x === 4).length === 0,
   '选「同时进化」把 2 只达标的一起变为火恐龙');
+
+// 场景 C：三段进化 —— 二阶妙蛙草达标后，能再进化为三阶妙蛙花
+await injectEvoSave({ u1: 0, u2: 4, u3: 0, u4: 0 }, [1, 2, 7], { pool: [1, 2, 2, 7] });
+check(await evoPage.$$eval('.cell-evo', els => els.length) === 1, '二阶达标的那只出现「可进化」标识');
+await evoPage.click('.pool-evo');
+await evoPage.waitForSelector('#m-evo-ok', { visible: true });
+check(await evoPage.$eval('#modal', el => el.textContent.includes('妙蛙花')),
+  '三段链进化弹窗显示三阶形态（妙蛙花）');
+await evoPage.click('#m-evo-ok');
+await new Promise(r => setTimeout(r, 150));
+const poolC = await readPool();
+check(poolC.filter(x => x === 3).length === 1 && poolC.filter(x => x === 2).length === 1,
+  '三段进化：1 只二阶变三阶，另一只二阶保持原样');
+check(await evoPage.evaluate(() => JSON.parse(localStorage.getItem('poke-rent-dex')).includes(3)),
+  '三阶形态写入跨局图鉴');
 if (evoBrowser) { try { await evoBrowser.close(); } catch (e) {} }
 
 // ---- 清除所有存档：两次确认，第二次输入「清除」 ----
@@ -451,11 +465,11 @@ check(await page.evaluate(() => localStorage.getItem('poke-rent-save') !== null)
 await page.evaluate(() => { window.prompt = () => '清除'; });
 await page.click('#btn-clear-save');
 await new Promise(r => setTimeout(r, 1200)); // 等待 location.reload() 完成
-await page.waitForFunction(() => /3\/18/.test(document.getElementById('dex-count').textContent), { timeout: 15000 });
+await page.waitForFunction(() => /3\/50/.test(document.getElementById('dex-count').textContent), { timeout: 15000 });
 check(await page.evaluate(() => localStorage.getItem('poke-rent-save') === null), '二次确认后本局存档已清空');
 check(await page.evaluate(() => localStorage.getItem('poke-rent-tutorial') === null), '新手引导标记已清空');
 check(await page.$eval('#tutorial-layer', el => el.style.display) === 'block', '清档后刷新重新先走新手引导');
-check(await page.$eval('#dex-count', el => /3\/18/.test(el.textContent)), '清档后图鉴重新从御三家开始点亮');
+check(await page.$eval('#dex-count', el => /3\/50/.test(el.textContent)), '清档后图鉴重新从御三家开始点亮');
 // 引导已看过时：每次开局仍有故事，但不再出现引导
 await page.evaluate(() => {
   try { localStorage.setItem('poke-rent-tutorial', '1'); } catch (e) {}
